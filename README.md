@@ -46,6 +46,7 @@ flowchart LR
 | `app/ingest.py` | Downloads the ads, removes the HTML, filters by language and splits the ads into chunks |
 | `app/db.py` | Database tables, similarity search and city filter |
 | `app/rag.py` | Builds the prompt and asks the language model |
+| `app/agent.py` | Alternative to `rag.py`: the model chooses which tools to use |
 | `app/match.py` | Ranks the jobs for a CV and explains each score |
 | `app/main.py` | Serves the web page and the API with FastAPI |
 | `app/static/index.html` | Web page in plain HTML, CSS and JavaScript |
@@ -92,6 +93,22 @@ docker compose run --rm -v "${PWD}/private:/private:ro" app python -m app.match 
 
 Each job gets a score from text similarity (55%), shared skills (35%) and location (10%). The output also lists the skills the CV is missing.
 
+### Ask the agent
+
+The normal answers always come from one search and 10 ads, so they can't say how many jobs there are. The agent lets the model choose between three tools: search the ads, count them, or read one completely. It is written in plain Python without an agent framework, and prints every tool call.
+
+```bash
+docker compose run --rm app python -m app.agent "Gibt es mehr Anzeigen mit Python oder mit SAP?"
+```
+
+```text
+Werkzeuge:
+  count_jobs({"keyword": "Python"}) -> Anzahl: 3
+  count_jobs({"keyword": "SAP"}) -> Anzahl: 11
+
+Es gibt mehr Anzeigen mit SAP (11) als mit Python (3).
+```
+
 ## Design decisions
 
 - **Search in chunks, answer from ads.** The embedding model reads only 128 tokens, far less than a typical ad. Each ad is therefore split into chunks that fit, and every chunk starts with the job title and location. The search compares chunks, but the language model receives the ad itself (up to 6,000 characters).
@@ -123,10 +140,13 @@ With the final settings, four out of four test runs with different random seeds 
 | Expected ads in the top 10 search results | 27 of 27 (100%) |
 | Questions where the answer cites exactly the expected ads | 20 of 20, in two out of two runs |
 | The same with reasoning off and temperature 0 | 18 of 20, in one run |
+| The same questions answered by the agent | 17 and 18 of 20, in two runs |
 | CV profiles where the best job is ranked first | 10 of 10 |
 | The same with the TF-IDF method from my earlier project | 6 of 10 |
 
 The run without reasoning shows that the test can detect a weaker setup. One of its two failures was the same home office question that had failed with the real ads.
+
+The agent can answer questions that one search can't, such as counting, but it was less reliable on these questions. Its most common mistake was to name remote jobs when the question asked for a city. The web page therefore still uses the single search.
 
 The CV matching comes from my earlier project [ai-job-matcher](https://github.com/manan36chauhan/ai-job-matcher). I replaced TF-IDF, which only compares words, with the embeddings used here. It now also finds jobs described in different words. For example, a driver of "Sattelzüge" is matched to a job ad that says "Lkw". Part of the improvement comes from a longer skill list and from recognizing city names in both languages.
 
@@ -136,13 +156,16 @@ These numbers are **better than what to expect from real ads**. The made-up ads 
 # Search and CV matching, takes seconds
 docker compose run --rm app python -m app.evaluate
 
-# Everything, takes about three minutes on my computer
+# With the answers, takes about three minutes on my computer
 docker compose run --rm app python -m app.evaluate --answers
+
+# With the agent's answers
+docker compose run --rm app python -m app.evaluate --agent
 ```
 
 ## Tests
 
-The tests cover HTML cleaning, language detection, chunking, city detection, CV matching and the API. They need neither the language model nor a database, and GitHub runs them on every push to `main`.
+The tests cover HTML cleaning, language detection, chunking, city detection, CV matching, the agent loop and the API. They need neither the language model nor a database, and GitHub runs them on every push to `main`.
 
 ```bash
 docker compose run --rm tests

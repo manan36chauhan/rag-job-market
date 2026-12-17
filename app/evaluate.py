@@ -15,6 +15,7 @@ from pathlib import Path
 import psycopg
 from psycopg.conninfo import make_conninfo
 
+from app import agent
 from app.db import connect, insert_job, search_jobs
 from app.ingest import split_into_chunks
 from app.match import match_jobs
@@ -98,10 +99,10 @@ def cited_numbers(text: str) -> set[int]:
     return {int(number) for group in groups for number in group.split(",")}
 
 
-def evaluate_answers() -> None:
+def evaluate_answers(title: str, answer) -> None:
     """Check whether the answers cite exactly the expected ads."""
     perfect = correct = cited_total = expected_total = 0
-    print(f"\nANSWERS (the model gets {ADS_PER_QUESTION} ads per question)")
+    print(f"\n{title}")
     for case in DATA["questions"]:
         text, jobs = answer(case["question"])
         ids = {number: job[3] for number, job in enumerate(jobs, 1)}
@@ -132,4 +133,6 @@ if __name__ == "__main__":
     evaluate_matching()
     # The answers take several minutes, so they are optional.
     if "--answers" in sys.argv:
-        evaluate_answers()
+        evaluate_answers(f"ANSWERS (one search, {ADS_PER_QUESTION} ads per question)", answer)
+    if "--agent" in sys.argv:
+        evaluate_answers("AGENT ANSWERS (the model chooses the tools)", agent.answer)

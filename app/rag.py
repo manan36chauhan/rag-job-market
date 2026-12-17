@@ -42,17 +42,15 @@ def build_prompt(question: str, jobs: list[tuple]) -> str:
     return "\n\n".join(ads) + f"\n\nFrage: {question}"
 
 
-def ask_model(prompt: str) -> str:
-    """Send the prompt to Ollama and return the answer.
+def chat(messages: list[dict], tools: list[dict] | None = None) -> dict:
+    """Send a conversation to Ollama and return the model's next message.
 
-    To use another provider, such as Claude, only this function has to change.
+    To use another provider, such as Claude, start with this function.
     """
     body = {
         "model": os.environ["OLLAMA_MODEL"],
-        "messages": [
-            {"role": "system", "content": SYSTEM_PROMPT},
-            {"role": "user", "content": prompt},
-        ],
+        "messages": messages,
+        "tools": tools or [],
         "stream": False,  # return the whole answer at once
         # Let the model reason before it answers. This takes longer, but without
         # it the model said "nothing found" before it had compared the ads.
@@ -71,9 +69,17 @@ def ask_model(prompt: str) -> str:
         headers={"Content-Type": "application/json"},
     )
     with urllib.request.urlopen(request, timeout=300) as response:
-        text = json.load(response)["message"]["content"].strip()
+        return json.load(response)["message"]
+
+
+def ask_model(prompt: str) -> str:
+    """Send one prompt and return the answer."""
+    message = chat([
+        {"role": "system", "content": SYSTEM_PROMPT},
+        {"role": "user", "content": prompt},
+    ])
     # Empty if the model used up its tokens while still reasoning.
-    return text or NO_ANSWER
+    return message["content"].strip() or NO_ANSWER
 
 
 def answer(question: str) -> tuple[str, list[tuple]]:
