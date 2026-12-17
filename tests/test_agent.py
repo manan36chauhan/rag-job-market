@@ -24,7 +24,7 @@ def use_script(monkeypatch, replies):
 
     monkeypatch.setattr(app.agent, "chat", chat)
     monkeypatch.setattr(app.agent, "connect", lambda: nullcontext())
-    monkeypatch.setattr(app.agent, "search_jobs", lambda conn, query, limit: [JOB])
+    monkeypatch.setattr(app.agent, "search_jobs", lambda conn, query, limit, locations: [JOB])
     return seen
 
 
@@ -44,8 +44,28 @@ def test_agent_stops_if_the_model_never_answers(monkeypatch):
     assert app.agent.answer("Frage") == (NO_ANSWER, [JOB])
 
 
+def test_remote_jobs_are_only_searched_on_request(monkeypatch):
+    searched = []
+    monkeypatch.setattr(
+        app.agent, "find_locations", lambda conn, city: ["Nuremberg"] if city == "Nürnberg" else [])
+    monkeypatch.setattr(
+        app.agent, "search_jobs",
+        lambda conn, query, limit, locations: searched.append(locations) or [JOB])
+    toolbox = Toolbox(conn=None)
+
+    toolbox.run("search_jobs", {"query": "Jobs", "city": "Nürnberg"})
+    toolbox.run("search_jobs", {"query": "Jobs", "city": "Nürnberg", "include_remote": True})
+    toolbox.run("search_jobs", {"query": "Jobs"})
+    assert searched == [["Nuremberg"], ["Nuremberg", "Homeoffice", "Remote"], None]
+
+    # No ads in the city, so nothing is searched.
+    assert "keine Anzeigen" in toolbox.run("search_jobs", {"query": "Jobs", "city": "Leipzig"})
+    assert len(searched) == 3
+
+
 def test_mistakes_are_reported_to_the_model():
     toolbox = Toolbox(conn=None)
+    assert toolbox.run("search_jobs", {"query": "x", "include_remote": "false"}).startswith("Fehler")
     assert toolbox.run("delete_jobs", {}).startswith("Fehler")
     assert toolbox.run("read_job", {"number": 5}).startswith("Fehler")
     assert toolbox.run("read_job", {"wrong": 1}).startswith("Fehler")

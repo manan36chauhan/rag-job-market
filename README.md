@@ -140,13 +140,13 @@ With the final settings, four out of four test runs with different random seeds 
 | Expected ads in the top 10 search results | 27 of 27 (100%) |
 | Questions where the answer cites exactly the expected ads | 20 of 20, in two out of two runs |
 | The same with reasoning off and temperature 0 | 18 of 20, in one run |
-| The same questions answered by the agent | 17 and 18 of 20, in two runs |
+| The same questions answered by the agent | 18 of 20, in both of two runs |
 | CV profiles where the best job is ranked first | 10 of 10 |
 | The same with the TF-IDF method from my earlier project | 6 of 10 |
 
 The run without reasoning shows that the test can detect a weaker setup. One of its two failures was the same home office question that had failed with the real ads.
 
-The agent can answer questions that one search can't, such as counting, but it was less reliable on these questions. Its most common mistake was to name remote jobs when the question asked for a city. The web page therefore still uses the single search.
+The agent can answer questions that one search can't, such as counting, but it was less reliable on these questions. At first, it also named remote jobs when the question asked for a city, because the search tool returned them without being asked. The tool now leaves them out unless the model sets `include_remote`, which fixed the questions about Nürnberg and München. In both runs, the agent still named fully remote jobs for "Homeoffice in Berlin", and a different second question failed each time. The web page therefore still uses the single search.
 
 The CV matching comes from my earlier project [ai-job-matcher](https://github.com/manan36chauhan/ai-job-matcher). I replaced TF-IDF, which only compares words, with the embeddings used here. It now also finds jobs described in different words. For example, a driver of "Sattelzüge" is matched to a job ad that says "Lkw". Part of the improvement comes from a longer skill list and from recognizing city names in both languages.
 

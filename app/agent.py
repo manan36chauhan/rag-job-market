@@ -12,7 +12,7 @@ import sys
 
 import psycopg
 
-from app.db import connect, find_locations, search_jobs
+from app.db import REMOTE_LOCATIONS, connect, find_locations, search_jobs
 from app.rag import MAX_AD_CHARS, NO_ANSWER, chat
 
 # Stops an agent that keeps calling tools without ever answering.
@@ -51,8 +51,17 @@ TOOLS = [
     describe_tool(
         "search_jobs",
         f"Findet die {ADS_PER_SEARCH} Anzeigen, die inhaltlich am besten passen. Liefert immer "
-        "Ergebnisse, auch wenn nichts passt. Mit city werden auch Homeoffice-Stellen durchsucht.",
-        {"query": {"type": "string", "description": "Wonach gesucht wird"}, "city": CITY},
+        "Ergebnisse, auch wenn nichts passt.",
+        {
+            "query": {"type": "string", "description": "Wonach gesucht wird"},
+            "city": CITY,
+            "include_remote": {
+                "type": "boolean",
+                "description": "Nur zusammen mit city: auch Stellen ohne festen Ort finden, die "
+                "man komplett von zu Hause aus macht. Standard: false. Nutze true, wenn jemand "
+                "wissen will, welche Stellen vom Wohnort aus möglich sind.",
+            },
+        },
         ["query"],
     ),
     describe_tool(
@@ -97,12 +106,19 @@ class Toolbox:
         except (TypeError, ValueError) as error:
             return f"Fehler: Falsche Angaben für {name}: {error}"
 
-    def search_jobs(self, query: str, city: str = "") -> str:
-        if city and not find_locations(self.conn, city):
-            return f"Es gibt keine Anzeigen in {city}."
+    def search_jobs(self, query: str, city: str = "", include_remote: bool = False) -> str:
+        # A text such as "false" would count as true, so only real booleans are accepted.
+        if not isinstance(include_remote, bool):
+            raise ValueError("include_remote muss true oder false sein")
+        locations = None
+        if city:
+            locations = find_locations(self.conn, city)
+            if include_remote:
+                locations = locations + REMOTE_LOCATIONS
+            if not locations:
+                return f"Es gibt keine Anzeigen in {city}."
         results = []
-        # search_jobs in db.py recognizes the city in the text.
-        for job in search_jobs(self.conn, f"{query} {city}".strip(), ADS_PER_SEARCH):
+        for job in search_jobs(self.conn, f"{query} {city}".strip(), ADS_PER_SEARCH, locations):
             urls = [known[3] for known in self.jobs]
             if job[3] not in urls:
                 self.jobs.append(job)

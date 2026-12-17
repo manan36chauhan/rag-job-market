@@ -125,17 +125,22 @@ def find_locations(conn: psycopg.Connection, question: str) -> list[str]:
     ]
 
 
-def search_jobs(conn: psycopg.Connection, question: str, limit: int = 5) -> list[tuple]:
+def search_jobs(
+    conn: psycopg.Connection,
+    question: str,
+    limit: int = 5,
+    locations: list[str] | None = None,
+) -> list[tuple]:
     """Return the ads whose best passage is most similar to the question.
 
-    If the question names a city with stored ads, only ads from that city and
-    remote ads are searched. Each row is
+    Only ads with one of the given locations are searched. Without locations, a
+    city named in the question is used, plus remote ads. Each row is
     (title, company, location, url, description, similarity).
     """
     vector = embed([question])[0]
-    locations = find_locations(conn, question)
-    # None switches the location filter off.
-    allowed = locations + REMOTE_LOCATIONS if locations else None
+    if locations is None and (in_city := find_locations(conn, question)):
+        locations = in_city + REMOTE_LOCATIONS
+    # If locations is still None, the location filter is off.
     # "<=>" is pgvector's cosine distance, so 1 - distance is the similarity.
     # DISTINCT ON keeps only the closest passage per company and title, so a
     # job posted for several cities appears once. title_key ignores emojis and
@@ -151,13 +156,13 @@ def search_jobs(conn: psycopg.Connection, question: str, limit: int = 5) -> list
                    embedding <=> %(vector)s AS distance
             FROM chunks
             JOIN jobs ON jobs.id = chunks.job_id
-            WHERE %(allowed)s::text[] IS NULL OR location = ANY(%(allowed)s::text[])
+            WHERE %(locations)s::text[] IS NULL OR location = ANY(%(locations)s::text[])
             ORDER BY company, title_key, distance
         ) AS best_passages
         ORDER BY distance
         LIMIT %(limit)s
         """,
-        {"vector": vector, "allowed": allowed, "limit": limit},
+        {"vector": vector, "locations": locations, "limit": limit},
     ).fetchall()
 
 
