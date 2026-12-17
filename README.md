@@ -1,10 +1,16 @@
 # RAG Job Market
 
+[![Tests](https://github.com/manan36chauhan/rag-job-market/actions/workflows/tests.yml/badge.svg)](https://github.com/manan36chauhan/rag-job-market/actions/workflows/tests.yml)
+
 Ask questions about German job ads in plain language and get an answer with links to the matching ads. Everything runs locally: the embedding model, the vector database and the language model. No API key is needed.
 
 I built this project to learn how a retrieval-augmented generation (RAG) system works, without using a RAG framework.
 
-**Example**
+![Web page with a question about home office jobs in Berlin, the answer and the three ads it cites](docs/screenshot.png)
+
+*The screenshot uses the made-up ads from the evaluation.*
+
+**Example with real ads**
 
 > **Question:** Gibt es Jobs mit Homeoffice in Berlin?
 >
@@ -26,7 +32,7 @@ flowchart LR
     end
     D --> E[(Postgres<br>+ pgvector)]
     subgraph Question
-        F[POST /ask] --> G[Embed question,<br>detect city]
+        F[Web page or API] --> G[Embed question,<br>detect city]
         G --> H[Find 10 best ads]
         H --> I[Gemma 4 12B<br>via Ollama]
         I --> J[Answer + links]
@@ -40,7 +46,8 @@ flowchart LR
 | `app/ingest.py` | Downloads the ads, removes the HTML, filters by language and splits the ads into chunks |
 | `app/db.py` | Database tables, similarity search and city filter |
 | `app/rag.py` | Builds the prompt and asks the language model |
-| `app/main.py` | Web API with FastAPI |
+| `app/main.py` | Serves the web page and the API with FastAPI |
+| `app/static/index.html` | Web page in plain HTML, CSS and JavaScript |
 | `app/evaluate.py` | Measures the quality of the search and the answers |
 
 ## Getting started
@@ -58,7 +65,7 @@ docker compose exec ollama ollama pull gemma4:12b
 docker compose run --rm app python -m app.ingest 3
 ```
 
-Then open <http://127.0.0.1:8000/docs> and try `POST /ask`. The first start takes longer because the embedding model is downloaded.
+Then open <http://127.0.0.1:8000> and ask a question. The API documentation is at <http://127.0.0.1:8000/docs>. The first start takes longer because the embedding model is downloaded.
 
 You can also use the command line:
 
@@ -112,6 +119,14 @@ docker compose run --rm app python -m app.evaluate
 
 # Search and answers, takes about three minutes on my computer
 docker compose run --rm app python -m app.evaluate --answers
+```
+
+## Tests
+
+The tests cover HTML cleaning, language detection, chunking, city detection and the API. They need neither the language model nor a database, and GitHub runs them on every push to `main`.
+
+```bash
+docker compose run --rm tests
 ```
 
 ## Known limits

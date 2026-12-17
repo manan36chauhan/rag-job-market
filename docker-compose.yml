@@ -43,6 +43,15 @@ services:
       - db
       - ollama
 
+  tests:
+    # Only starts with: docker compose run --rm tests
+    profiles: [tests]
+    build: .
+    command: sh -c "pip install -q --root-user-action=ignore -r requirements-dev.txt && python -m pytest"
+    volumes:
+      - .:/code
+      - hfcache:/root/.cache/huggingface
+
 volumes:
   pgdata:
   hfcache:

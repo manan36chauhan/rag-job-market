@@ -1,13 +1,17 @@
-"""Web API: send a question, get an answer with links to the job ads."""
+"""Web page and API: send a question, get an answer with links to the job ads."""
 
 import logging
+from pathlib import Path
 from typing import Annotated
 
 import psycopg
 from fastapi import FastAPI, HTTPException
+from fastapi.responses import FileResponse
 from pydantic import BaseModel, StringConstraints
 
 from app.rag import answer
+
+INDEX_PAGE = Path(__file__).parent / "static" / "index.html"
 
 logger = logging.getLogger("uvicorn.error")
 
@@ -46,6 +50,12 @@ class AskResponse(BaseModel):
 
     answer: str
     sources: list[Source]
+
+
+@app.get("/", include_in_schema=False)
+def index() -> FileResponse:
+    """Show the web page."""
+    return FileResponse(INDEX_PAGE)
 
 
 # A normal function instead of "async def": FastAPI then runs it in a separate

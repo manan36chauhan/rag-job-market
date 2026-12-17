@@ -1,0 +1,51 @@
+"""Tests for the web page and the API, with a fake answer instead of the model."""
+
+import pytest
+from fastapi.testclient import TestClient
+
+import app.main
+
+client = TestClient(app.main.app)
+
+
+def test_page_loads_and_credits_arbeitnow():
+    response = client.get("/")
+    assert response.status_code == 200
+    assert "https://www.arbeitnow.com" in response.text
+
+
+def test_ask_returns_the_answer_with_numbered_sources(monkeypatch):
+    job = ("Koch", "Beispiel GmbH", "Berlin", "https://example.com/1", "Langer Text", 0.71239)
+    monkeypatch.setattr(app.main, "answer", lambda question: ("Ja, es gibt eine Stelle [1].", [job]))
+
+    response = client.post("/ask", json={"question": "Gibt es Stellen als Koch?"})
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "answer": "Ja, es gibt eine Stelle [1].",
+        "sources": [
+            {
+                "number": 1,
+                "title": "Koch",
+                "company": "Beispiel GmbH",
+                "location": "Berlin",
+                "url": "https://example.com/1",
+                "similarity": 0.712,
+            }
+        ],
+    }
+
+
+@pytest.mark.parametrize("body", [{}, {"question": "   "}, {"question": "x" * 501}])
+def test_ask_rejects_invalid_questions(body):
+    assert client.post("/ask", json=body).status_code == 422
+
+
+def test_ask_hides_internal_errors(monkeypatch):
+    def fail(question):
+        raise ConnectionRefusedError("internal detail")
+
+    monkeypatch.setattr(app.main, "answer", fail)
+    response = client.post("/ask", json={"question": "Gibt es Stellen?"})
+    assert response.status_code == 503
+    assert "internal detail" not in response.text

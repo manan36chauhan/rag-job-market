@@ -1,0 +1,260 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fragen an den Stellenmarkt</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --page: light-dark(#f4f6f5, #141817);
+    --surface: light-dark(#ffffff, #1d2321);
+    --text: light-dark(#1b2421, #e7ecea);
+    --muted: light-dark(#5a6762, #9eaaa5);
+    --line: light-dark(#d5dcd9, #35403c);
+    --accent: light-dark(#0b6b50, #6cd0ae);
+    --on-accent: light-dark(#ffffff, #0d1f19);
+    --error: light-dark(#a32b1d, #ff9d8f);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--page);
+    color: var(--text);
+    font: 1rem/1.55 "Segoe UI", system-ui, sans-serif;
+  }
+  main, footer { max-width: 46rem; margin: 0 auto; padding: 0 1rem; }
+  main { padding-top: 3rem; }
+  h1 { margin: 0 0 .25rem; font-size: 1.75rem; line-height: 1.2; text-wrap: balance; }
+  h2 { margin: 2rem 0 .75rem; font-size: 1.05rem; }
+  .intro { margin: 0 0 1.5rem; color: var(--muted); }
+  a { color: var(--accent); }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  form { display: flex; gap: .5rem; }
+  input, button { font: inherit; border-radius: 6px; }
+  input {
+    flex: 1;
+    min-width: 0;
+    padding: .7rem .85rem;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    color: var(--text);
+  }
+  button { cursor: pointer; }
+  button:disabled { cursor: default; opacity: .6; }
+  form button {
+    padding: .7rem 1.25rem;
+    border: 0;
+    background: var(--accent);
+    color: var(--on-accent);
+    font-weight: 600;
+  }
+  .examples { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .75rem; }
+  .examples button {
+    padding: .3rem .7rem;
+    border: 1px solid var(--line);
+    background: none;
+    color: var(--text);
+    font-size: .875rem;
+    text-align: left;
+  }
+  .examples button:hover:enabled { border-color: var(--accent); }
+
+  #status { margin: 1.5rem 0 0; color: var(--muted); font-variant-numeric: tabular-nums; }
+  #status:empty { display: none; }
+  #status.error { color: var(--error); }
+
+  #answer {
+    padding: 1rem 1.25rem;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--surface);
+    overflow-wrap: anywhere;
+  }
+  #answer p, #answer ul { margin: 0 0 .75rem; }
+  #answer > :last-child { margin-bottom: 0; }
+  #answer ul { padding-left: 1.2rem; }
+  #answer li + li { margin-top: .35rem; }
+
+  .ads { margin: 0; padding: 0; list-style: none; }
+  .ads li { display: flex; gap: .85rem; padding: .75rem 0; border-top: 1px solid var(--line); }
+  .ads li:target { background: var(--surface); }
+  .ads .number { min-width: 1.6rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .ads .title { font-weight: 600; overflow-wrap: anywhere; }
+  .ads .place { color: var(--muted); font-size: .925rem; }
+  details { margin-top: 1rem; }
+  summary { cursor: pointer; color: var(--muted); }
+  details .ads { margin-top: .75rem; }
+
+  footer { margin-top: 3rem; padding-bottom: 2rem; color: var(--muted); font-size: .875rem; }
+  [hidden] { display: none; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Fragen an den Stellenmarkt</h1>
+  <p class="intro">Stelle eine Frage zu den gespeicherten Stellenanzeigen. Die Antwort nennt ihre Quellen.</p>
+
+  <form id="form">
+    <input id="question" aria-label="Deine Frage" placeholder="Zum Beispiel: Welche Stellen gibt es im Marketing?"
+           minlength="3" maxlength="500" required autocomplete="off">
+    <button>Fragen</button>
+  </form>
+  <div class="examples" id="examples">
+    <button type="button">Gibt es Jobs mit Homeoffice in Berlin?</button>
+    <button type="button">Gibt es Ausbildungsplätze?</button>
+    <button type="button">Welche Stellen gibt es im Marketing?</button>
+  </div>
+
+  <p id="status" role="status"></p>
+
+  <section id="result" hidden>
+    <h2>Antwort</h2>
+    <div id="answer"></div>
+    <div id="cited-section">
+      <h2>Genannte Anzeigen</h2>
+      <ul class="ads" id="cited"></ul>
+    </div>
+    <details id="other-section">
+      <summary></summary>
+      <ul class="ads" id="other"></ul>
+    </details>
+  </section>
+</main>
+
+<footer>
+  Stellenanzeigen von <a href="https://www.arbeitnow.com">Arbeitnow</a>.
+  Die Antworten schreibt ein Sprachmodell und können Fehler enthalten. Prüfe wichtige Angaben in der Anzeige.
+</footer>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const CITATION = /\[(\d+(?:\s*,\s*\d+)*)\]/g;
+
+// All text is added with textContent, never as HTML. The ads and the answer
+// come from outside, so they must not be able to insert code into the page.
+function element(tag, text = "", className = "") {
+  const node = document.createElement(tag);
+  node.textContent = text;
+  if (className) node.className = className;
+  return node;
+}
+
+// Adds one line of the answer: **bold** text, and [1] as a link to the ad.
+function addLine(parent, line, numbers) {
+  for (const part of line.split(/(\*\*.+?\*\*|\[\d+(?:\s*,\s*\d+)*\])/)) {
+    if (/^\*\*.+\*\*$/.test(part)) {
+      addLine(parent.appendChild(element("strong")), part.slice(2, -2), numbers);
+    } else if (/^\[\d/.test(part)) {
+      parent.append("[");
+      part.slice(1, -1).split(",").map(Number).forEach((number, index) => {
+        if (index) parent.append(", ");
+        if (!numbers.has(number)) return parent.append(number);
+        const link = element("a", number);
+        link.href = `#ad-${number}`;
+        parent.append(link);
+      });
+      parent.append("]");
+    } else {
+      parent.append(part);
+    }
+  }
+}
+
+// Turns the answer into paragraphs and lists.
+function showAnswer(text, numbers) {
+  $("answer").replaceChildren();
+  let list = null;
+  for (const line of text.split("\n").map((line) => line.trim()).filter(Boolean)) {
+    const bullet = line.match(/^[-*•]\s+(.*)/);
+    if (bullet) {
+      list ??= $("answer").appendChild(element("ul"));
+      addLine(list.appendChild(element("li")), bullet[1], numbers);
+    } else {
+      list = null;
+      addLine($("answer").appendChild(element("p")), line, numbers);
+    }
+  }
+}
+
+function adItem(ad) {
+  const item = element("li");
+  item.id = `ad-${ad.number}`;
+  const isLink = ad.url.startsWith("https://");
+  const title = element(isLink ? "a" : "span", ad.title, "title");
+  if (isLink) {
+    title.href = ad.url;
+    title.target = "_blank";
+    title.rel = "noopener";
+  }
+  const text = element("div");
+  text.append(title, element("div", `${ad.company}, ${ad.location}`, "place"));
+  item.append(element("span", ad.number, "number"), text);
+  return item;
+}
+
+function showResult({ answer, sources }) {
+  const cited = new Set(
+    [...answer.matchAll(CITATION)].flatMap((match) => match[1].split(",").map(Number)));
+  const named = sources.filter((ad) => cited.has(ad.number));
+  const other = sources.filter((ad) => !cited.has(ad.number));
+
+  showAnswer(answer, new Set(named.map((ad) => ad.number)));
+  $("cited").replaceChildren(...named.map(adItem));
+  $("other").replaceChildren(...other.map(adItem));
+  $("cited-section").hidden = named.length === 0;
+  $("other-section").hidden = other.length === 0;
+  $("other-section").open = false;
+  $("other-section").querySelector("summary").textContent =
+    `Weitere geprüfte Anzeigen (${other.length})`;
+  $("result").hidden = false;
+}
+
+function setBusy(busy) {
+  document.querySelectorAll("button").forEach((button) => { button.disabled = busy; });
+}
+
+async function ask(question) {
+  const started = Date.now();
+  const showProgress = () => {
+    const seconds = Math.round((Date.now() - started) / 1000);
+    $("status").textContent = `Die Anzeigen werden geprüft. Das dauert meist 10 bis 40 Sekunden (${seconds} s).`;
+  };
+  setBusy(true);
+  $("result").hidden = true;
+  $("status").className = "";
+  showProgress();
+  const timer = setInterval(showProgress, 1000);
+  try {
+    const response = await fetch("/ask", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ question }),
+    });
+    if (!response.ok) throw new Error(response.status);
+    showResult(await response.json());
+    $("status").textContent = "";
+  } catch (error) {
+    $("status").className = "error";
+    $("status").textContent = error.message === "422"
+      ? "Die Frage muss zwischen 3 und 500 Zeichen lang sein."
+      : "Es kam keine Antwort. Prüfe, ob alle Docker-Dienste laufen, und versuche es noch einmal.";
+  } finally {
+    clearInterval(timer);
+    setBusy(false);
+  }
+}
+
+$("form").addEventListener("submit", (event) => {
+  event.preventDefault();
+  ask($("question").value.trim());
+});
+$("examples").addEventListener("click", (event) => {
+  if (event.target.tagName !== "BUTTON") return;
+  $("question").value = event.target.textContent;
+  ask(event.target.textContent);
+});
+</script>
+</body>
+</html>
