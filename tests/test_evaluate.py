@@ -13,3 +13,5 @@ def test_expected_ads_exist():
     assert len(ids) == len(set(ids))
     for case in DATA["questions"]:
         assert set(case["expected"]) <= set(ids), case["question"]
+    for case in DATA["profiles"]:
+        assert case["expected"] in ids

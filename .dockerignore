@@ -4,3 +4,6 @@
 .git
 .env
 **/__pycache__
+
+# Personal files, such as a CV
+private/

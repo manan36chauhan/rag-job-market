@@ -1,7 +1,7 @@
-"""Measure how good the search and the answers are, using made-up job ads.
+"""Measure how good the search, the CV matching and the answers are.
 
-The ads, the questions and the ads each question should find are in
-eval_data.json. They are loaded into a separate database, so the real ads are
+The made-up ads, questions and CV profiles, and the ads each of them should
+find, are in eval_data.json. They are loaded into a separate database, so the real ads are
 never touched.
 """
 
@@ -17,6 +17,7 @@ from psycopg.conninfo import make_conninfo
 
 from app.db import connect, insert_job, search_jobs
 from app.ingest import split_into_chunks
+from app.match import match_jobs
 from app.rag import ADS_PER_QUESTION, NO_ANSWER, answer
 
 EVAL_DATABASE = "rag_eval"
@@ -76,6 +77,21 @@ def evaluate_search() -> None:
     print(f"  Expected ads in the top 10: {found_10}/{total} ({found_10 / total:.0%})")
 
 
+def evaluate_matching() -> None:
+    """Check how high the best job for each CV profile is ranked."""
+    ranks = []
+    print("\nCV MATCHING")
+    with connect() as conn:
+        for case in DATA["profiles"]:
+            matches = match_jobs(conn, case["profile"], case["city"], len(DATA["ads"]))
+            rank = [match.url for match in matches].index(case["expected"]) + 1
+            ranks.append(rank)
+            if rank > 1:
+                print(f"  Ranked {rank} instead of 1: {case['expected']}")
+    print(f"  Best job ranked first:    {sum(rank == 1 for rank in ranks)}/{len(ranks)}")
+    print(f"  Best job in the top 3:    {sum(rank <= 3 for rank in ranks)}/{len(ranks)}")
+
+
 def cited_numbers(text: str) -> set[int]:
     """Return the ad numbers an answer cites, as in [1] or [2, 3]."""
     groups = re.findall(r"\[(\d+(?:\s*,\s*\d+)*)\]", text)
@@ -113,6 +129,7 @@ if __name__ == "__main__":
     use_eval_database()
     load_ads()
     evaluate_search()
+    evaluate_matching()
     # The answers take several minutes, so they are optional.
     if "--answers" in sys.argv:
         evaluate_answers()

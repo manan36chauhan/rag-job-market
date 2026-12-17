@@ -11,3 +11,6 @@ __pycache__/
 
 # Personal editor settings (contain local paths)
 .vscode/
+
+# Personal files, such as a CV
+private/

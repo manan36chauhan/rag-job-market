@@ -52,5 +52,17 @@
     {"question": "Gibt es Stellen für Softwareentwickler in Dresden?", "expected": []},
     {"question": "Gibt es Stellen als Rechtsanwalt?", "expected": []},
     {"question": "Gibt es Stellen für Tierärzte?", "expected": []}
+  ],
+  "profiles": [
+    {"profile": "Ich habe Informatik studiert und vier Jahre Webdienste programmiert, meist mit Python, FastAPI und PostgreSQL. Tests und Code-Reviews gehören für mich dazu.", "city": "Berlin", "expected": "python-berlin"},
+    {"profile": "Master in Machine Learning. Ich habe einen Chatbot mit Sprachmodellen und RAG gebaut und Modelle in Python trainiert.", "city": "München", "expected": "ki-muenchen"},
+    {"profile": "Examinierte Krankenschwester mit sechs Jahren Erfahrung auf einer chirurgischen Station. Nachtschichten machen mir nichts aus.", "city": "Hamburg", "expected": "pflege-hamburg"},
+    {"profile": "Ich habe als Küchenchef in einem Hotel gearbeitet, Menüs entworfen und ein Team geleitet.", "city": "Berlin", "expected": "koch-berlin"},
+    {"profile": "Seit zehn Jahren fahre ich Sattelzüge durch Europa und möchte abends wieder bei meiner Familie sein.", "city": "Nürnberg", "expected": "lkw-nuernberg"},
+    {"profile": "Gelernter Buchhalter, sicher in DATEV, Monatsabschlüsse und Mahnwesen.", "city": "Frankfurt", "expected": "buchhalter-frankfurt"},
+    {"profile": "Ich mache gerade Abitur und programmiere in meiner Freizeit kleine Spiele. Ich suche einen Einstieg ins Berufsleben.", "city": "Berlin", "expected": "azubi-it-berlin"},
+    {"profile": "Experienced backend developer: seven years of Java and Spring Boot, microservices, SQL databases.", "city": "München", "expected": "java-muenchen"},
+    {"profile": "Ich betreue seit fünf Jahren Server unter Linux, automatisiere mit Terraform und betreibe Container in Kubernetes.", "city": "", "expected": "devops-frankfurt"},
+    {"profile": "Pädagogische Fachkraft, staatlich anerkannt, mit viel Erfahrung in der Krippe und im Kindergarten.", "city": "", "expected": "erzieher-muenchen"}
   ]
 }

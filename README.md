@@ -46,6 +46,7 @@ flowchart LR
 | `app/ingest.py` | Downloads the ads, removes the HTML, filters by language and splits the ads into chunks |
 | `app/db.py` | Database tables, similarity search and city filter |
 | `app/rag.py` | Builds the prompt and asks the language model |
+| `app/match.py` | Ranks the jobs for a CV and explains each score |
 | `app/main.py` | Serves the web page and the API with FastAPI |
 | `app/static/index.html` | Web page in plain HTML, CSS and JavaScript |
 | `app/evaluate.py` | Measures the quality of the search and the answers |
@@ -76,6 +77,16 @@ docker compose run --rm app python -m app.rag "Gibt es Jobs mit Homeoffice in Be
 # Search results only, without the language model
 docker compose run --rm app python -m app.db "Stelle als Softwareentwickler"
 ```
+
+### Match a CV
+
+Save the CV as a text file (UTF-8) in a folder called `private`, which Git ignores. The city is optional. The CV is processed locally and never stored in the database.
+
+```bash
+docker compose run --rm -v "${PWD}/private:/private:ro" app python -m app.match /private/cv.txt Berlin
+```
+
+Each job gets a score from text similarity (55%), shared skills (35%) and location (10%). The output also lists the skills the CV is missing.
 
 ## Design decisions
 
@@ -108,22 +119,26 @@ With the final settings, four out of four test runs with different random seeds 
 | Expected ads in the top 10 search results | 27 of 27 (100%) |
 | Questions where the answer cites exactly the expected ads | 20 of 20, in two out of two runs |
 | The same with reasoning off and temperature 0 | 18 of 20, in one run |
+| CV profiles where the best job is ranked first | 10 of 10 |
+| The same with the TF-IDF method from my earlier project | 6 of 10 |
 
-The last row shows that the test can detect a weaker setup. One of its two failures was the same home office question that had failed with the real ads.
+The run without reasoning shows that the test can detect a weaker setup. One of its two failures was the same home office question that had failed with the real ads.
+
+The CV matching comes from my earlier project [ai-job-matcher](https://github.com/manan36chauhan/ai-job-matcher). I replaced TF-IDF, which only compares words, with the embeddings used here. It now also finds jobs described in different words. For example, a driver of "Sattelzüge" is matched to a job ad that says "Lkw". Part of the improvement comes from a longer skill list and from recognizing city names in both languages.
 
 These numbers are **better than what to expect from real ads**. The made-up ads are short and tidy, each fits into a single chunk, and the top 10 already covers a third of them. The test is most useful for noticing when a change makes the system worse.
 
 ```bash
-# Search only, takes seconds
+# Search and CV matching, takes seconds
 docker compose run --rm app python -m app.evaluate
 
-# Search and answers, takes about three minutes on my computer
+# Everything, takes about three minutes on my computer
 docker compose run --rm app python -m app.evaluate --answers
 ```
 
 ## Tests
 
-The tests cover HTML cleaning, language detection, chunking, city detection and the API. They need neither the language model nor a database, and GitHub runs them on every push to `main`.
+The tests cover HTML cleaning, language detection, chunking, city detection, CV matching and the API. They need neither the language model nor a database, and GitHub runs them on every push to `main`.
 
 ```bash
 docker compose run --rm tests
