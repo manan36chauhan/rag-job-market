@@ -1,0 +1,104 @@
+# RAG Job Market
+
+Ask questions about German job ads in plain language and get an answer with links to the matching ads. Everything runs locally: the embedding model, the vector database and the language model. No API key is needed.
+
+I built this project to learn how a retrieval-augmented generation (RAG) system works, without using a RAG framework.
+
+**Example**
+
+> **Question:** Gibt es Jobs mit Homeoffice in Berlin?
+>
+> **Answer** (shortened): Ja, es gibt folgende passende Stellen in Berlin mit Homeoffice-Option:
+> - Netzwerkadministration: Berlin, mobiles Arbeiten [4]
+> - Vertriebsingenieur im Außendienst (m/w/d): Berlin, Homeoffice-Möglichkeiten [5]
+> - Software-Projektmanager (all genders): Berlin, 100% Homeoffice [10]
+
+The numbers refer to the list of ads returned with each answer.
+
+## How it works
+
+```mermaid
+flowchart LR
+    subgraph Ingestion
+        A[Arbeitnow API] --> B[Clean HTML,<br>keep German ads]
+        B --> C[Split into chunks]
+        C --> D[Embed]
+    end
+    D --> E[(Postgres<br>+ pgvector)]
+    subgraph Question
+        F[POST /ask] --> G[Embed question,<br>detect city]
+        G --> H[Find 10 best ads]
+        H --> I[Gemma 4 12B<br>via Ollama]
+        I --> J[Answer + links]
+    end
+    E --> H
+```
+
+| File | Purpose |
+|---|---|
+| `app/embeddings.py` | Turns text into 384-dimensional vectors with `paraphrase-multilingual-MiniLM-L12-v2` |
+| `app/ingest.py` | Downloads the ads, removes the HTML, filters by language and splits the ads into chunks |
+| `app/db.py` | Database tables, similarity search and city filter |
+| `app/rag.py` | Builds the prompt and asks the language model |
+| `app/main.py` | Web API with FastAPI |
+
+## Getting started
+
+You need Docker with Compose, an NVIDIA graphics card that Docker can use, and about 20 GB of free disk space. I developed and tested it on Windows 11 with an RTX 5080 Laptop GPU (16 GB). The language model used just under 10 GB of video memory.
+
+```bash
+# 1. Build and start the database, Ollama and the API
+docker compose up -d --build
+
+# 2. Download the language model (about 8 GB, only needed once)
+docker compose exec ollama ollama pull gemma4:12b
+
+# 3. Load the three newest pages of job ads
+docker compose run --rm app python -m app.ingest 3
+```
+
+Then open <http://127.0.0.1:8000/docs> and try `POST /ask`. The first start takes longer because the embedding model is downloaded.
+
+You can also use the command line:
+
+```bash
+# Full answer
+docker compose run --rm app python -m app.rag "Gibt es Jobs mit Homeoffice in Berlin?"
+
+# Search results only, without the language model
+docker compose run --rm app python -m app.db "Stelle als Softwareentwickler"
+```
+
+## Design decisions
+
+- **Search in chunks, answer from ads.** The embedding model reads only 128 tokens, far less than a typical ad. Each ad is therefore split into chunks that fit, and every chunk starts with the job title and location. The search compares chunks, but the language model receives the ad itself (up to 6,000 characters).
+- **Links come from the database.** The language model only cites numbers, so it can't invent a URL.
+- **"Nothing found" is a valid answer.** A similarity search always returns something, even for a question about jobs that aren't in the data. The prompt tells the model to say so when no ad fits.
+- **Postgres instead of a separate vector database.** Ads, chunks and vectors stay in one place, and the city filter is plain SQL.
+
+## What went wrong, and how I fixed it
+
+The question "Gibt es Jobs mit Homeoffice in Berlin?" first returned "none found", although the database contained an ad titled "100% Homeoffice" in Berlin. There were several causes:
+
+| Problem | Fix |
+|---|---|
+| One company had posted the same job for several cities, and the copies took four of the five search results | Show each job only once per company, ignoring emojis and punctuation in the title |
+| The city only influenced the similarity score | Filter by city if the question names one, including English spellings such as "Munich" |
+| The matching ad ranked only 10th | Pass 10 ads to the model instead of 5 and let it choose |
+| The model answered "none" before it had compared the ads | Turn on the model's reasoning step |
+| At temperature 0, the reasoning got stuck in a loop and returned nothing | Use temperature 1.0 and cap the answer length |
+
+With the final settings, four out of four test runs with different random seeds named the same six matching jobs.
+
+## Known limits
+
+- **Long lists can be incomplete.** In that same test, nine ads in Berlin mentioned remote, mobile or home office work. Three of them ranked below the top 10 and never reached the model.
+- **Only cities are filtered**, not regions or countries. The data also includes German-language ads from Switzerland.
+- **Stored ads are never updated or removed**, so some may have expired.
+- **Answers take time.** In my tests, they took between 8 and 37 seconds.
+- **There is no automated evaluation yet.** I checked the answers by hand with a small set of questions.
+- **It is a local demo.** The API has no login or rate limit, and the database uses a simple default password.
+
+## Data source
+
+The job ads come from the free [Arbeitnow](https://www.arbeitnow.com) job board API. They are not part of this repository. If you use the API yourself, please read the [Arbeitnow terms](https://www.arbeitnow.com/terms), which require a link back to the site.

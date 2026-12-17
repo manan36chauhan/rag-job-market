@@ -1,0 +1,12 @@
+# Web API
+fastapi==0.168.1
+pydantic==2.14.4
+uvicorn==0.58.0
+
+# Embeddings (torch is installed separately in the Dockerfile)
+numpy==2.5.5
+sentence-transformers==6.3.0
+
+# Database
+pgvector==0.5.1
+psycopg[binary]==3.3.10

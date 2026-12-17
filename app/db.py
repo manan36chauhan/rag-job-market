@@ -1,0 +1,174 @@
+"""Store job ads in Postgres and find the ones most similar to a question."""
+
+import os
+import re
+import sys
+from datetime import datetime
+
+import psycopg
+from pgvector.psycopg import register_vector
+
+from app.embeddings import embed
+
+# One row per ad. The url is unique, so the same ad can't be stored twice.
+CREATE_JOBS = """
+CREATE TABLE IF NOT EXISTS jobs (
+    id           bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    url          text NOT NULL UNIQUE,
+    title        text NOT NULL,
+    company      text NOT NULL,
+    location     text NOT NULL,
+    description  text NOT NULL,
+    published_at timestamptz NOT NULL
+)
+"""
+
+# Several rows per ad: one for each passage, with its embedding.
+# ON DELETE CASCADE removes the passages when their ad is deleted.
+# 384 must match the output size of the model in embeddings.py.
+CREATE_CHUNKS = """
+CREATE TABLE IF NOT EXISTS chunks (
+    id        bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    job_id    bigint NOT NULL REFERENCES jobs (id) ON DELETE CASCADE,
+    content   text NOT NULL,
+    embedding vector(384) NOT NULL
+)
+"""
+
+# The ads mix English and German city names.
+GERMAN_CITY_NAMES = {
+    "Cologne": "Köln",
+    "Dusseldorf": "Düsseldorf",
+    "Hanover": "Hannover",
+    "Munich": "München",
+    "Nuremberg": "Nürnberg",
+    "Zurich": "Zürich",
+}
+COUNTRIES = {"Deutschland", "Germany", "Schweiz", "Switzerland", "Österreich", "Austria"}
+REMOTE_LOCATIONS = ["Homeoffice", "Remote"]
+
+
+def connect() -> psycopg.Connection:
+    """Open a connection and make sure the extension and the tables exist."""
+    # DATABASE_URL is set in docker-compose.yml.
+    conn = psycopg.connect(os.environ["DATABASE_URL"])
+    conn.execute("CREATE EXTENSION IF NOT EXISTS vector")
+    conn.execute(CREATE_JOBS)
+    conn.execute(CREATE_CHUNKS)
+    conn.commit()
+    # Lets us pass numpy arrays as vectors. Needs the extension to exist.
+    register_vector(conn)
+    return conn
+
+
+def job_exists(conn: psycopg.Connection, url: str) -> bool:
+    """Check whether an ad is already stored."""
+    return conn.execute("SELECT 1 FROM jobs WHERE url = %s", (url,)).fetchone() is not None
+
+
+def insert_job(
+    conn: psycopg.Connection,
+    *,
+    url: str,
+    title: str,
+    company: str,
+    location: str,
+    description: str,
+    published_at: datetime,
+    chunks: list[str],
+) -> None:
+    """Store one ad and its embedded passages. The caller commits."""
+    # The %s placeholders keep the values separate from the SQL, which
+    # prevents SQL injection.
+    job_id = conn.execute(
+        """
+        INSERT INTO jobs (url, title, company, location, description, published_at)
+        VALUES (%s, %s, %s, %s, %s, %s)
+        RETURNING id
+        """,
+        (url, title, company, location, description, published_at),
+    ).fetchone()[0]
+
+    with conn.cursor() as cursor:
+        cursor.executemany(
+            "INSERT INTO chunks (job_id, content, embedding) VALUES (%s, %s, %s)",
+            [(job_id, chunk, vector) for chunk, vector in zip(chunks, embed(chunks))],
+        )
+
+
+def city_names(location: str) -> set[str]:
+    """Return the names a question may use for a location.
+
+    "Frankfurt am Main, Hessen, Deutschland" becomes {"Frankfurt"},
+    and "Munich" becomes {"Munich", "München"}.
+    """
+    parts = [part.strip() for part in re.split(r"[,|]", location)]
+    cities = [part for part in parts if part and part not in COUNTRIES]
+    if not cities:
+        return set()
+    city = re.split(r" am | an der | bei ", cities[0])[0]
+    return {city, GERMAN_CITY_NAMES.get(city, city)}
+
+
+def find_locations(conn: psycopg.Connection, question: str) -> list[str]:
+    """Return the stored locations whose city is named in the question."""
+    rows = conn.execute("SELECT DISTINCT location FROM jobs").fetchall()
+    return [
+        location
+        for (location,) in rows
+        if location not in REMOTE_LOCATIONS
+        # Whole words only, so that "Baden" doesn't match "Baden-Württemberg".
+        and any(
+            re.search(rf"(?<![\w-]){re.escape(name)}(?![\w-])", question, re.IGNORECASE)
+            for name in city_names(location)
+        )
+    ]
+
+
+def search_jobs(conn: psycopg.Connection, question: str, limit: int = 5) -> list[tuple]:
+    """Return the ads whose best passage is most similar to the question.
+
+    If the question names a city with stored ads, only ads from that city and
+    remote ads are searched. Each row is
+    (title, company, location, url, description, similarity).
+    """
+    vector = embed([question])[0]
+    locations = find_locations(conn, question)
+    # None switches the location filter off.
+    allowed = locations + REMOTE_LOCATIONS if locations else None
+    # "<=>" is pgvector's cosine distance, so 1 - distance is the similarity.
+    # DISTINCT ON keeps only the closest passage per company and title, so a
+    # job posted for several cities appears once. title_key ignores emojis and
+    # punctuation, which can differ between copies. The outer query then sorts
+    # the ads by that distance.
+    return conn.execute(
+        """
+        SELECT title, company, location, url, description, 1 - distance AS similarity
+        FROM (
+            SELECT DISTINCT ON (company, title_key)
+                   title, company, location, url, description,
+                   regexp_replace(lower(title), '[^[:alnum:]]', '', 'g') AS title_key,
+                   embedding <=> %(vector)s AS distance
+            FROM chunks
+            JOIN jobs ON jobs.id = chunks.job_id
+            WHERE %(allowed)s::text[] IS NULL OR location = ANY(%(allowed)s::text[])
+            ORDER BY company, title_key, distance
+        ) AS best_passages
+        ORDER BY distance
+        LIMIT %(limit)s
+        """,
+        {"vector": vector, "allowed": allowed, "limit": limit},
+    ).fetchall()
+
+
+# Searches the stored ads: python -m app.db "your question"
+if __name__ == "__main__":
+    question = sys.argv[1] if len(sys.argv) > 1 else "Stelle als Softwareentwickler"
+
+    with connect() as conn:
+        count = conn.execute("SELECT count(*) FROM jobs").fetchone()[0]
+        print(f"Ads stored: {count}")
+        print(f"Question: {question}\n")
+        for title, company, location, url, _, similarity in search_jobs(conn, question):
+            print(f"{similarity:.3f}  {title} | {company} | {location}")
+            print(f"       {url}")

@@ -1,0 +1,49 @@
+services:
+  db:
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_USER: rag
+      POSTGRES_PASSWORD: rag
+      POSTGRES_DB: rag
+    ports:
+      - "5433:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+  ollama:
+    # Runs the language model locally, on the NVIDIA graphics card
+    image: ollama/ollama:0.40.23
+    volumes:
+      # Keep downloaded models between runs
+      - ollama:/root/.ollama
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+
+  app:
+    build: .
+    ports:
+      # 127.0.0.1: only reachable from this computer
+      - "127.0.0.1:8000:8000"
+    environment:
+      # Inside Docker the database host is the service name "db", on port 5432
+      DATABASE_URL: postgresql://rag:rag@db:5432/rag
+      OLLAMA_URL: http://ollama:11434
+      OLLAMA_MODEL: gemma4:12b
+    volumes:
+      # Use the local code, so edits apply without rebuilding the image
+      - ./app:/code/app
+      # Keep downloaded models between runs
+      - hfcache:/root/.cache/huggingface
+    depends_on:
+      - db
+      - ollama
+
+volumes:
+  pgdata:
+  hfcache:
+  ollama:
