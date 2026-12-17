@@ -5,7 +5,8 @@ from sentence_transformers import SentenceTransformer
 
 # Loaded once, when this module is first imported, because loading is slow.
 # Multilingual, because the job ads are in German. Outputs 384-dimensional vectors.
-model = SentenceTransformer("paraphrase-multilingual-MiniLM-L12-v2")
+# Small enough for the CPU, which leaves the graphics card to the language model.
+model = SentenceTransformer("paraphrase-multilingual-MiniLM-L12-v2", device="cpu")
 
 
 def embed(texts: list[str]) -> np.ndarray:

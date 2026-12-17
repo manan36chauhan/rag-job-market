@@ -3,6 +3,7 @@
 import os
 import re
 import sys
+from collections.abc import Iterable
 from datetime import datetime
 
 import psycopg
@@ -110,12 +111,11 @@ def city_names(location: str) -> set[str]:
     return {city, GERMAN_CITY_NAMES.get(city, city)}
 
 
-def find_locations(conn: psycopg.Connection, question: str) -> list[str]:
-    """Return the stored locations whose city is named in the question."""
-    rows = conn.execute("SELECT DISTINCT location FROM jobs").fetchall()
+def filter_locations(locations: Iterable[str], question: str) -> list[str]:
+    """Return the locations whose city is named in the question."""
     return [
         location
-        for (location,) in rows
+        for location in locations
         if location not in REMOTE_LOCATIONS
         # Whole words only, so that "Baden" doesn't match "Baden-Württemberg".
         and any(
@@ -123,6 +123,12 @@ def find_locations(conn: psycopg.Connection, question: str) -> list[str]:
             for name in city_names(location)
         )
     ]
+
+
+def find_locations(conn: psycopg.Connection, question: str) -> list[str]:
+    """Return the stored locations whose city is named in the question."""
+    rows = conn.execute("SELECT DISTINCT location FROM jobs").fetchall()
+    return filter_locations([location for (location,) in rows], question)
 
 
 def search_jobs(

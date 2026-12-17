@@ -6,6 +6,7 @@ The CV is only used in memory and never stored.
 
 import re
 import sys
+from collections.abc import Iterable
 from pathlib import Path
 from typing import NamedTuple
 
@@ -70,23 +71,15 @@ def profile_similarities(profile: str, job_ids: np.ndarray, vectors: np.ndarray)
     return result
 
 
-def match_jobs(
-    conn: psycopg.Connection, profile: str, city: str = "", limit: int = 10
+def rank_jobs(
+    profile: str, jobs: Iterable[tuple], similarities: dict[int, float], good_locations: set[str]
 ) -> list[Match]:
-    """Return the jobs that fit the profile best."""
-    chunks = conn.execute("SELECT job_id, embedding FROM chunks").fetchall()
-    if not chunks or not profile.strip():
-        return []
-    similarities = profile_similarities(
-        profile,
-        np.array([job_id for job_id, _ in chunks]),
-        np.array([vector.to_numpy() for _, vector in chunks]),
-    )
-    good_locations = {*find_locations(conn, city), *REMOTE_LOCATIONS} if city else set()
-    profile_skills = extract_skills(profile)
+    """Score the jobs for a profile and sort them, best first.
 
+    Each job is (id, title, company, location, url, description).
+    """
+    profile_skills = extract_skills(profile)
     matches = {}
-    jobs = conn.execute("SELECT id, title, company, location, url, description FROM jobs")
     for job_id, title, company, location, url, description in jobs:
         if job_id not in similarities:
             continue
@@ -108,7 +101,24 @@ def match_jobs(
         key = (company, re.sub(r"\W", "", title.lower()))
         if key not in matches or match.score > matches[key].score:
             matches[key] = match
-    return sorted(matches.values(), key=lambda match: match.score, reverse=True)[:limit]
+    return sorted(matches.values(), key=lambda match: match.score, reverse=True)
+
+
+def match_jobs(
+    conn: psycopg.Connection, profile: str, city: str = "", limit: int = 10
+) -> list[Match]:
+    """Return the stored jobs that fit the profile best."""
+    chunks = conn.execute("SELECT job_id, embedding FROM chunks").fetchall()
+    if not chunks or not profile.strip():
+        return []
+    similarities = profile_similarities(
+        profile,
+        np.array([job_id for job_id, _ in chunks]),
+        np.array([vector.to_numpy() for _, vector in chunks]),
+    )
+    good_locations = {*find_locations(conn, city), *REMOTE_LOCATIONS} if city else set()
+    jobs = conn.execute("SELECT id, title, company, location, url, description FROM jobs")
+    return rank_jobs(profile, jobs, similarities, good_locations)[:limit]
 
 
 SAMPLE_PROFILE = """\

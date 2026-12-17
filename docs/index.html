@@ -1,0 +1,353 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Demo: Fragen an deutsche Stellenanzeigen, semantische Suche und Lebenslauf-Abgleich im Browser">
+<title>RAG Job Market: Demo</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --page: light-dark(#f4f6f5, #141817);
+    --surface: light-dark(#ffffff, #1d2321);
+    --text: light-dark(#1b2421, #e7ecea);
+    --muted: light-dark(#5a6762, #9eaaa5);
+    --line: light-dark(#d5dcd9, #35403c);
+    --accent: light-dark(#0b6b50, #6cd0ae);
+    --on-accent: light-dark(#ffffff, #0d1f19);
+    --error: light-dark(#a32b1d, #ff9d8f);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--page);
+    color: var(--text);
+    font: 1rem/1.55 "Segoe UI", system-ui, sans-serif;
+  }
+  main, footer { max-width: 46rem; margin: 0 auto; padding: 0 1rem; }
+  main { padding-top: 3rem; }
+  h1 { margin: 0 0 .25rem; font-size: 1.75rem; line-height: 1.2; text-wrap: balance; }
+  h2 { margin: 2rem 0 .75rem; font-size: 1.05rem; }
+  .intro { margin: 0 0 1.5rem; color: var(--muted); }
+  a { color: var(--accent); }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  .notice { margin: 0 0 1.5rem; padding: .75rem 1rem; border-left: 3px solid var(--accent); background: var(--surface); font-size: .925rem; }
+  .modes { display: flex; flex-wrap: wrap; column-gap: 1.25rem; margin-bottom: 1.25rem; border-bottom: 1px solid var(--line); }
+  .modes button {
+    margin-bottom: -1px;
+    padding: .5rem 0;
+    border: 0;
+    border-bottom: 3px solid transparent;
+    border-radius: 0;
+    background: none;
+    color: var(--muted);
+  }
+  .modes button[aria-pressed="true"] { border-color: var(--accent); color: var(--text); font-weight: 600; }
+
+  form { display: flex; gap: .5rem; }
+  input, textarea, button { font: inherit; border-radius: 6px; }
+  .stacked { flex-wrap: wrap; }
+  .stacked label { flex-basis: 100%; font-weight: 600; }
+  .stacked textarea { flex-basis: 100%; min-height: 11rem; resize: vertical; }
+  .hint { margin: .75rem 0 0; color: var(--muted); font-size: .875rem; }
+  input, textarea {
+    flex: 1;
+    min-width: 0;
+    padding: .7rem .85rem;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    color: var(--text);
+  }
+  button { cursor: pointer; }
+  button:disabled { cursor: default; opacity: .6; }
+  form button {
+    padding: .7rem 1.25rem;
+    border: 0;
+    background: var(--accent);
+    color: var(--on-accent);
+    font-weight: 600;
+  }
+  #result-hint { margin-bottom: .75rem; }
+  .examples { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .75rem; }
+  .examples button {
+    padding: .3rem .7rem;
+    border: 1px solid var(--line);
+    background: none;
+    color: var(--text);
+    font-size: .875rem;
+    text-align: left;
+  }
+  .examples button:hover:enabled { border-color: var(--accent); }
+
+  #status { margin: 1.5rem 0 0; color: var(--muted); font-variant-numeric: tabular-nums; }
+  #status:empty { display: none; }
+  #status.error { color: var(--error); }
+
+  #answer {
+    padding: 1rem 1.25rem;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--surface);
+    overflow-wrap: anywhere;
+  }
+  #answer p, #answer ul { margin: 0 0 .75rem; }
+  #answer > :last-child { margin-bottom: 0; }
+  #answer ul { padding-left: 1.2rem; }
+  #answer li + li { margin-top: .35rem; }
+
+  .ads { margin: 0; padding: 0; list-style: none; }
+  .ads li { display: flex; gap: .85rem; padding: .75rem 0; border-top: 1px solid var(--line); }
+  .ads .number { min-width: 1.6rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .ads .title { font-weight: 600; overflow-wrap: anywhere; }
+  .ads .place { color: var(--muted); font-size: .925rem; }
+  .ads .score { min-width: 2.6rem; font-size: 1.25rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .ads .reason { font-size: .925rem; }
+  .ads details { margin-top: .25rem; font-size: .925rem; }
+  .ads details p { margin: .35rem 0 0; white-space: pre-line; }
+  .more { margin-top: .75rem; }
+  summary { cursor: pointer; color: var(--muted); }
+
+  footer { margin-top: 3rem; padding-bottom: 2rem; color: var(--muted); font-size: .875rem; }
+  [hidden] { display: none; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Fragen an den Stellenmarkt</h1>
+  <p class="intro">Demo meines Projekts <a href="https://github.com/manan36chauhan/rag-job-market">RAG Job Market</a>.
+    <span lang="en">Ask questions about German job ads, search them by meaning, or match them with a CV.</span></p>
+  <p class="notice">Alle Anzeigen und Firmen hier sind erfunden. Das vollständige Projekt durchsucht echte Anzeigen und läuft auf dem eigenen Rechner.
+    <span lang="en">All ads and companies on this page are made up.</span></p>
+
+  <div class="modes" id="modes">
+    <button type="button" data-mode="ask" aria-pressed="true">Antworten ansehen</button>
+    <button type="button" data-mode="search" aria-pressed="false">Anzeigen suchen</button>
+    <button type="button" data-mode="match" aria-pressed="false">Lebenslauf abgleichen</button>
+  </div>
+
+  <div id="ask-mode">
+    <p class="hint" id="recorded"></p>
+    <div class="examples" id="questions"></div>
+    <details class="more">
+      <summary>Weitere Fragen</summary>
+      <div class="examples" id="more-questions"></div>
+    </details>
+  </div>
+
+  <div id="search-mode" hidden>
+    <form id="search-form">
+      <input id="query" aria-label="Suche" placeholder="Zum Beispiel: Arbeit mit Tieren in Hamburg"
+             minlength="3" maxlength="500" required autocomplete="off">
+      <button>Suchen</button>
+    </form>
+    <p class="hint">Die Suche vergleicht die Bedeutung, nicht nur die Wörter. Sie läuft in deinem Browser.
+      Beim ersten Mal lädt sie dafür ein Modell (etwa 135 MB).</p>
+  </div>
+
+  <div id="match-mode" hidden>
+    <form id="match-form" class="stacked">
+      <label for="profile">Lebenslauf als Text</label>
+      <textarea id="profile" minlength="30" maxlength="20000" required
+                placeholder="Ausbildung, Berufserfahrung, Kenntnisse und was du suchst"></textarea>
+      <input id="city" aria-label="Wunschort" placeholder="Wunschort (optional)" maxlength="100">
+      <button>Passende Stellen finden</button>
+    </form>
+    <div class="examples"><button type="button" id="example-profile">Beispiel einfügen</button></div>
+    <p class="hint">Der Text bleibt in deinem Browser und wird nirgendwohin gesendet.
+      Beim ersten Mal lädt der Abgleich ein Modell (etwa 135 MB).</p>
+  </div>
+
+  <p id="status" role="status"></p>
+
+  <section id="result" hidden>
+    <h2 id="result-title" tabindex="-1"></h2>
+    <div id="answer"></div>
+    <p class="hint" id="result-hint"></p>
+    <ul class="ads" id="ads"></ul>
+  </section>
+</main>
+
+<footer>
+  Das Modell und die Bibliothek für Suche und Abgleich kommen von Hugging Face und jsDelivr.
+  Dein Browser verbindet sich mit diesen Anbietern, sobald du eine Suche oder einen Abgleich startest.
+</footer>
+
+<script type="module">
+import { ads, answers, loadModel, matchJobs, profiles, recordedOn, searchAds } from "./search.js";
+
+const $ = (id) => document.getElementById(id);
+const CITATION = /\[(\d+(?:\s*,\s*\d+)*)\]/g;
+
+// All text is added with textContent, never as HTML. The ads and the answer
+// come from outside, so they must not be able to insert code into the page.
+function element(tag, text = "", className = "") {
+  const node = document.createElement(tag);
+  node.textContent = text;
+  if (className) node.className = className;
+  return node;
+}
+
+// Adds one line of the answer: **bold** text, and [1] as a link to the ad.
+function addLine(parent, line, numbers) {
+  for (const part of line.split(/(\*\*.+?\*\*|\[\d+(?:\s*,\s*\d+)*\])/)) {
+    if (/^\*\*.+\*\*$/.test(part)) {
+      addLine(parent.appendChild(element("strong")), part.slice(2, -2), numbers);
+    } else if (/^\[\d/.test(part)) {
+      parent.append("[");
+      part.slice(1, -1).split(",").map(Number).forEach((number, index) => {
+        if (index) parent.append(", ");
+        if (!numbers.has(number)) return parent.append(number);
+        const link = element("a", number);
+        link.href = `#ad-${number}`;
+        parent.append(link);
+      });
+      parent.append("]");
+    } else {
+      parent.append(part);
+    }
+  }
+}
+
+// Turns the answer into paragraphs and lists.
+function showAnswer(text, numbers) {
+  $("answer").replaceChildren();
+  let list = null;
+  for (const line of text.split("\n").map((line) => line.trim()).filter(Boolean)) {
+    const bullet = line.match(/^[-*•]\s+(.*)/);
+    if (bullet) {
+      list ??= $("answer").appendChild(element("ul"));
+      addLine(list.appendChild(element("li")), bullet[1], numbers);
+    } else {
+      list = null;
+      addLine($("answer").appendChild(element("p")), line, numbers);
+    }
+  }
+}
+
+// One entry of a list. "label" is the ad's number, rank or score.
+function adItem(ad, label, className, reasons = []) {
+  const item = element("li");
+  const text = element("div");
+  text.append(element("div", ad.title, "title"), element("div", `${ad.company}, ${ad.location}`, "place"));
+  for (const reason of reasons.filter(Boolean)) text.append(element("div", reason, "reason"));
+  const details = text.appendChild(element("details"));
+  details.append(element("summary", "Anzeige lesen"), element("p", ad.description));
+  item.append(element("span", label, className), text);
+  return item;
+}
+
+function showResult(title, hint, items) {
+  $("result-title").textContent = title;
+  $("result-hint").textContent = hint;
+  $("ads").replaceChildren(...items);
+  $("result").hidden = false;
+}
+
+function clearResult() {
+  $("result").hidden = true;
+  $("answer").hidden = true;
+  $("status").textContent = "";
+  $("status").className = "";
+}
+
+// ---------- Recorded answers ----------
+
+function showRecorded({ question, answer, ads: ids }) {
+  clearResult();
+  const cited = new Set(
+    [...answer.matchAll(CITATION)].flatMap((match) => match[1].split(",").map(Number)));
+  const items = [...cited].sort((a, b) => a - b).filter((number) => ids[number - 1]).map((number) => {
+    const item = adItem(ads.find((ad) => ad.id === ids[number - 1]), number, "number");
+    item.id = `ad-${number}`;
+    return item;
+  });
+  showAnswer(answer, cited);
+  $("answer").hidden = false;
+  showResult(question, items.length
+    ? `Das Modell hat ${ids.length} Anzeigen geprüft und diese genannt:`
+    : `Das Modell hat ${ids.length} Anzeigen geprüft und keine genannt.`, items);
+  $("result-title").focus();
+}
+
+const date = new Date(recordedOn).toLocaleDateString("de-DE", { dateStyle: "long", timeZone: "UTC" });
+$("recorded").textContent = "Wähle eine Frage. Die Antworten hat Gemma 4 12B auf meinem Rechner geschrieben. "
+  + `Sie sind vom ${date} aufgezeichnet und entstehen nicht live.`;
+const FIRST_QUESTIONS = [
+  "Gibt es Jobs mit Homeoffice in Berlin?",
+  "Ich habe einen Lkw-Führerschein. Welche Stelle passt zu mir?",
+  "Gibt es IT-Stellen in München?",
+  "Ich möchte mit Kindern oder Jugendlichen arbeiten. Was passt?",
+  "Gibt es Stellen als Pilot?",
+];
+for (const recorded of answers) {
+  const place = FIRST_QUESTIONS.includes(recorded.question) ? "questions" : "more-questions";
+  const button = $(place).appendChild(element("button", recorded.question));
+  button.type = "button";
+  button.addEventListener("click", () => showRecorded(recorded));
+}
+
+// ---------- Live search and CV matching ----------
+
+// Loads the model if needed, runs the work and shows progress or an error.
+async function run(work) {
+  clearResult();
+  const buttons = document.querySelectorAll("button");
+  buttons.forEach((button) => { button.disabled = true; });
+  $("status").textContent = "Das Modell wird geladen.";
+  try {
+    await loadModel((megabytes) => {
+      $("status").textContent = `Das Modell wird geladen: ${Math.round(megabytes)} von etwa 135 MB.`;
+    });
+    $("status").textContent = "Die Anzeigen werden verglichen.";
+    await work();
+    $("status").textContent = "";
+  } catch (error) {
+    console.error(error);
+    $("status").className = "error";
+    $("status").textContent = "Das hat nicht geklappt. Prüfe deine Internetverbindung und versuche es noch einmal.";
+  } finally {
+    buttons.forEach((button) => { button.disabled = false; });
+  }
+}
+
+$("search-form").addEventListener("submit", (event) => {
+  event.preventDefault();
+  run(async () => {
+    const results = await searchAds($("query").value.trim());
+    showResult("Ähnlichste Anzeigen",
+      "Es erscheinen immer fünf Treffer, auch wenn keiner passt. Im vollständigen Projekt wählt danach ein Sprachmodell die passenden aus.",
+      results.map(({ ad }, index) => adItem(ad, index + 1, "number")));
+  });
+});
+
+$("match-form").addEventListener("submit", (event) => {
+  event.preventDefault();
+  run(async () => {
+    const matches = await matchJobs($("profile").value.trim(), $("city").value.trim());
+    showResult("Passende Stellen",
+      "Punkte von 0 bis 100 aus Textähnlichkeit, gemeinsamen Kenntnissen und Ort. Über deine Chancen auf die Stelle sagen sie nichts aus.",
+      matches.map(({ ad, score, shared, missing, locationFits }) =>
+        adItem(ad, Math.round(score * 100), "score", [
+          shared.length && `Gemeinsame Kenntnisse: ${shared.join(", ")}`,
+          missing.length && `Nicht im Lebenslauf gefunden: ${missing.join(", ")}`,
+          locationFits && "Wunschort oder Homeoffice",
+        ])));
+  });
+});
+
+$("example-profile").addEventListener("click", () => {
+  $("profile").value = profiles[0].profile;
+  $("city").value = profiles[0].city;
+});
+
+$("modes").addEventListener("click", (event) => {
+  const { mode } = event.target.dataset;
+  if (!mode) return;
+  for (const button of $("modes").children) button.setAttribute("aria-pressed", button === event.target);
+  for (const name of ["ask", "search", "match"]) $(`${name}-mode`).hidden = name !== mode;
+  clearResult();
+});
+</script>
+</body>
+</html>

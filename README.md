@@ -4,6 +4,8 @@
 
 Ask questions about German job ads in plain language and get an answer with links to the matching ads. Everything runs locally: the embedding model, the vector database and the language model. No API key is needed.
 
+**[Try the demo](https://manan36chauhan.github.io/rag-job-market/)** with made-up ads. The search and the CV matching run live in your browser. The answers of the language model are recorded.
+
 I built this project to learn how a retrieval-augmented generation (RAG) system works, without using a RAG framework.
 
 ![Web page with a question about home office jobs in Berlin, the answer and the three ads it cites](docs/screenshot.png)
@@ -51,6 +53,8 @@ flowchart LR
 | `app/main.py` | Serves the web page and the API with FastAPI |
 | `app/static/index.html` | Web page in plain HTML, CSS and JavaScript |
 | `app/evaluate.py` | Measures the quality of the search and the answers |
+| `app/export_demo.py` | Prepares the data for the online demo |
+| `docs/` | Online demo: a static page for GitHub Pages |
 
 ## Getting started
 
@@ -138,11 +142,13 @@ With the final settings, four out of four test runs with different random seeds 
 |---|---|
 | Expected ads in the top 5 search results | 24 of 27 (89%) |
 | Expected ads in the top 10 search results | 27 of 27 (100%) |
-| Questions where the answer cites exactly the expected ads | 20 of 20, in two out of two runs |
+| Questions where the answer cites exactly the expected ads | 20 of 20 in three runs, 19 of 20 in a fourth |
 | The same with reasoning off and temperature 0 | 18 of 20, in one run |
 | The same questions answered by the agent | 18 of 20, in both of two runs |
 | CV profiles where the best job is ranked first | 10 of 10 |
 | The same with the TF-IDF method from my earlier project | 6 of 10 |
+
+In the fourth run, the model used up its token limit while reasoning about one question and gave no answer. Asking again worked.
 
 The run without reasoning shows that the test can detect a weaker setup. One of its two failures was the same home office question that had failed with the real ads.
 
@@ -163,9 +169,26 @@ docker compose run --rm app python -m app.evaluate --answers
 docker compose run --rm app python -m app.evaluate --agent
 ```
 
+## Online demo
+
+The demo is a static page, so it needs no server and costs nothing to host. `docs/search.js` does the search and the CV matching in the browser, with a compressed version of the same embedding model (a download of about 135 MB). A CV therefore never leaves the visitor's computer. With the evaluation data, the browser version reaches the same results as the Python version: 24 and 27 of 27 expected ads in the top 5 and top 10, and 10 of 10 CV profiles.
+
+The language model is too large for a browser, so the page shows recorded answers to the 20 evaluation questions, from the fourth run above. The question without an answer was asked a second time.
+
+```bash
+# Update the data of the demo, including new answers
+docker compose run --rm -v "${PWD}/docs:/code/docs" app python -m app.export_demo
+
+# Keep the recorded answers and update only the rest
+docker compose run --rm -v "${PWD}/docs:/code/docs" app python -m app.export_demo --keep-answers
+
+# Open the demo locally at http://127.0.0.1:8080
+docker compose run --rm -p 127.0.0.1:8080:8080 -v "${PWD}/docs:/code/docs" app python -m http.server 8080 -d docs
+```
+
 ## Tests
 
-The tests cover HTML cleaning, language detection, chunking, city detection, CV matching, the agent loop and the API. They need neither the language model nor a database, and GitHub runs them on every push to `main`.
+The tests cover HTML cleaning, language detection, chunking, city detection, CV matching, the agent loop, the API and whether the data of the online demo is up to date. They need neither the language model nor a database, and GitHub runs them on every push to `main`.
 
 ```bash
 docker compose run --rm tests
