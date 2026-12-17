@@ -1,4 +1,4 @@
-"""Web page and API: send a question, get an answer with links to the job ads."""
+"""Web page and API: ask questions about the job ads, or match a CV to them."""
 
 import logging
 from pathlib import Path
@@ -9,6 +9,8 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, StringConstraints
 
+from app.db import connect
+from app.match import match_jobs
 from app.rag import answer
 
 INDEX_PAGE = Path(__file__).parent / "static" / "index.html"
@@ -56,6 +58,41 @@ class AskResponse(BaseModel):
 def index() -> FileResponse:
     """Show the web page."""
     return FileResponse(INDEX_PAGE)
+
+
+class MatchRequest(BaseModel):
+    """A CV as plain text, and optionally the preferred city."""
+
+    profile: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=30, max_length=20000)
+    ]
+    city: Annotated[str, StringConstraints(strip_whitespace=True, max_length=100)] = ""
+
+
+class JobMatch(BaseModel):
+    """One job with its score from 0 to 1 and the reasons for it."""
+
+    title: str
+    company: str
+    location: str
+    url: str
+    score: float
+    similarity: float
+    shared_skills: list[str]
+    missing_skills: list[str]
+    location_fits: bool
+
+
+@app.post("/match")
+def match(request: MatchRequest) -> list[JobMatch]:
+    """Rank the stored jobs for a CV. The CV is not stored."""
+    try:
+        with connect() as conn:
+            matches = match_jobs(conn, request.profile, request.city)
+    except psycopg.OperationalError as error:
+        logger.exception("Could not match the CV")
+        raise HTTPException(503, "The database is not available.") from error
+    return [JobMatch(**found._asdict()) for found in matches]
 
 
 # A normal function instead of "async def": FastAPI then runs it in a separate

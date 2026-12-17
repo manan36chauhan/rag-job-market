@@ -31,9 +31,26 @@
   a { color: var(--accent); }
   :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
+  .modes { display: flex; gap: 1.25rem; margin-bottom: 1.25rem; border-bottom: 1px solid var(--line); }
+  .modes button {
+    margin-bottom: -1px;
+    padding: .5rem 0;
+    border: 0;
+    border-bottom: 3px solid transparent;
+    border-radius: 0;
+    background: none;
+    color: var(--muted);
+  }
+  .modes button[aria-pressed="true"] { border-color: var(--accent); color: var(--text); font-weight: 600; }
+
   form { display: flex; gap: .5rem; }
-  input, button { font: inherit; border-radius: 6px; }
-  input {
+  input, textarea, button { font: inherit; border-radius: 6px; }
+  #match-form { flex-wrap: wrap; }
+  #match-form label { flex-basis: 100%; font-weight: 600; }
+  #match-form textarea { flex-basis: 100%; min-height: 11rem; resize: vertical; }
+  #match-hint { margin-bottom: .75rem; }
+  .hint { margin: .75rem 0 0; color: var(--muted); font-size: .875rem; }
+  input, textarea {
     flex: 1;
     min-width: 0;
     padding: .7rem .85rem;
@@ -83,6 +100,8 @@
   .ads .number { min-width: 1.6rem; color: var(--muted); font-variant-numeric: tabular-nums; }
   .ads .title { font-weight: 600; overflow-wrap: anywhere; }
   .ads .place { color: var(--muted); font-size: .925rem; }
+  .ads .score { min-width: 2.6rem; font-size: 1.25rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .ads .reason { font-size: .925rem; }
   details { margin-top: 1rem; }
   summary { cursor: pointer; color: var(--muted); }
   details .ads { margin-top: .75rem; }
@@ -94,8 +113,14 @@
 <body>
 <main>
   <h1>Fragen an den Stellenmarkt</h1>
-  <p class="intro">Stelle eine Frage zu den gespeicherten Stellenanzeigen. Die Antwort nennt ihre Quellen.</p>
+  <p class="intro">Stelle eine Frage zu den gespeicherten Stellenanzeigen, oder finde Stellen, die zu deinem Lebenslauf passen.</p>
 
+  <div class="modes" id="modes">
+    <button type="button" data-mode="ask" aria-pressed="true">Frage stellen</button>
+    <button type="button" data-mode="match" aria-pressed="false">Lebenslauf abgleichen</button>
+  </div>
+
+  <div id="ask-mode">
   <form id="form">
     <input id="question" aria-label="Deine Frage" placeholder="Zum Beispiel: Welche Stellen gibt es im Marketing?"
            minlength="3" maxlength="500" required autocomplete="off">
@@ -105,6 +130,18 @@
     <button type="button">Gibt es Jobs mit Homeoffice in Berlin?</button>
     <button type="button">Gibt es Ausbildungsplätze?</button>
     <button type="button">Welche Stellen gibt es im Marketing?</button>
+  </div>
+  </div>
+
+  <div id="match-mode" hidden>
+    <form id="match-form">
+      <label for="profile">Lebenslauf als Text</label>
+      <textarea id="profile" minlength="30" maxlength="20000" required
+                placeholder="Ausbildung, Berufserfahrung, Kenntnisse und was du suchst"></textarea>
+      <input id="city" aria-label="Wunschort" placeholder="Wunschort (optional)" maxlength="100">
+      <button>Passende Stellen finden</button>
+    </form>
+    <p class="hint">Der Text wird nur für diesen Abgleich verwendet und nicht gespeichert.</p>
   </div>
 
   <p id="status" role="status"></p>
@@ -120,6 +157,12 @@
       <summary></summary>
       <ul class="ads" id="other"></ul>
     </details>
+  </section>
+
+  <section id="match-result" hidden>
+    <h2>Passende Stellen</h2>
+    <p class="hint" id="match-hint">Punkte von 0 bis 100 aus Textähnlichkeit, gemeinsamen Kenntnissen und Ort. Über deine Chancen auf die Stelle sagen sie nichts aus.</p>
+    <ul class="ads" id="matches"></ul>
   </section>
 </main>
 
@@ -178,9 +221,8 @@ function showAnswer(text, numbers) {
   }
 }
 
-function adItem(ad) {
-  const item = element("li");
-  item.id = `ad-${ad.number}`;
+// The title of an ad, linked to the original if there is one.
+function adTitle(ad) {
   const isLink = ad.url.startsWith("https://");
   const title = element(isLink ? "a" : "span", ad.title, "title");
   if (isLink) {
@@ -188,8 +230,14 @@ function adItem(ad) {
     title.target = "_blank";
     title.rel = "noopener";
   }
+  return title;
+}
+
+function adItem(ad) {
+  const item = element("li");
+  item.id = `ad-${ad.number}`;
   const text = element("div");
-  text.append(title, element("div", `${ad.company}, ${ad.location}`, "place"));
+  text.append(adTitle(ad), element("div", `${ad.company}, ${ad.location}`, "place"));
   item.append(element("span", ad.number, "number"), text);
   return item;
 }
@@ -211,34 +259,62 @@ function showResult({ answer, sources }) {
   $("result").hidden = false;
 }
 
+function matchItem(match) {
+  const item = element("li");
+  const text = element("div");
+  text.append(adTitle(match), element("div", `${match.company}, ${match.location}`, "place"));
+  const reasons = [
+    match.shared_skills.length && `Gemeinsame Kenntnisse: ${match.shared_skills.join(", ")}`,
+    match.missing_skills.length && `Nicht im Lebenslauf gefunden: ${match.missing_skills.join(", ")}`,
+    match.location_fits && "Wunschort oder Homeoffice",
+  ];
+  for (const reason of reasons.filter(Boolean)) text.append(element("div", reason, "reason"));
+  item.append(element("span", Math.round(match.score * 100), "score"), text);
+  return item;
+}
+
+function showMatches(matches) {
+  $("matches").replaceChildren(...matches.map(matchItem));
+  $("match-hint").hidden = matches.length === 0;
+  if (!matches.length) $("matches").append(element("li", "Es sind noch keine Stellenanzeigen gespeichert."));
+  $("match-result").hidden = false;
+}
+
 function setBusy(busy) {
   document.querySelectorAll("button").forEach((button) => { button.disabled = busy; });
 }
 
-async function ask(question) {
+function clearResults() {
+  $("result").hidden = true;
+  $("match-result").hidden = true;
+  $("status").textContent = "";
+}
+
+// Sends data to the API and shows the result, the progress or an error.
+async function send(path, data, { progress, invalid, show }) {
   const started = Date.now();
   const showProgress = () => {
     const seconds = Math.round((Date.now() - started) / 1000);
-    $("status").textContent = `Die Anzeigen werden geprüft. Das dauert meist 10 bis 40 Sekunden (${seconds} s).`;
+    $("status").textContent = `${progress} (${seconds} s).`;
   };
   setBusy(true);
-  $("result").hidden = true;
+  clearResults();
   $("status").className = "";
   showProgress();
   const timer = setInterval(showProgress, 1000);
   try {
-    const response = await fetch("/ask", {
+    const response = await fetch(path, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ question }),
+      body: JSON.stringify(data),
     });
     if (!response.ok) throw new Error(response.status);
-    showResult(await response.json());
+    show(await response.json());
     $("status").textContent = "";
   } catch (error) {
     $("status").className = "error";
     $("status").textContent = error.message === "422"
-      ? "Die Frage muss zwischen 3 und 500 Zeichen lang sein."
+      ? invalid
       : "Es kam keine Antwort. Prüfe, ob alle Docker-Dienste laufen, und versuche es noch einmal.";
   } finally {
     clearInterval(timer);
@@ -246,6 +322,28 @@ async function ask(question) {
   }
 }
 
+const ask = (question) => send("/ask", { question }, {
+  progress: "Die Anzeigen werden geprüft. Das dauert meist 10 bis 40 Sekunden",
+  invalid: "Die Frage muss zwischen 3 und 500 Zeichen lang sein.",
+  show: showResult,
+});
+
+$("modes").addEventListener("click", (event) => {
+  const mode = event.target.dataset.mode;
+  if (!mode) return;
+  for (const button of $("modes").children) button.setAttribute("aria-pressed", button === event.target);
+  $("ask-mode").hidden = mode !== "ask";
+  $("match-mode").hidden = mode !== "match";
+  clearResults();
+});
+$("match-form").addEventListener("submit", (event) => {
+  event.preventDefault();
+  send("/match", { profile: $("profile").value.trim(), city: $("city").value.trim() }, {
+    progress: "Der Lebenslauf wird mit den Anzeigen verglichen",
+    invalid: "Der Lebenslauf muss zwischen 30 und 20.000 Zeichen lang sein.",
+    show: showMatches,
+  });
+});
 $("form").addEventListener("submit", (event) => {
   event.preventDefault();
   ask($("question").value.trim());

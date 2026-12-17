@@ -32,7 +32,7 @@ flowchart LR
     end
     D --> E[(Postgres<br>+ pgvector)]
     subgraph Question
-        F[Web page or API] --> G[Embed question,<br>detect city]
+        F[Question] --> G[Embed question,<br>detect city]
         G --> H[Find 10 best ads]
         H --> I[Gemma 4 12B<br>via Ollama]
         I --> J[Answer + links]
@@ -80,7 +80,11 @@ docker compose run --rm app python -m app.db "Stelle als Softwareentwickler"
 
 ### Match a CV
 
-Save the CV as a text file (UTF-8) in a folder called `private`, which Git ignores. The city is optional. The CV is processed locally and never stored in the database.
+![Web page with a short CV and a ranked list of made-up jobs, each with shared and missing skills](docs/cv-matching.png)
+
+On the web page, choose "Lebenslauf abgleichen" and paste the CV as text. The CV is processed locally and never stored. This part doesn't use the language model, so it only takes a moment.
+
+It also works on the command line. Save the CV as a text file (UTF-8) in a folder called `private`, which Git ignores. The city is optional.
 
 ```bash
 docker compose run --rm -v "${PWD}/private:/private:ro" app python -m app.match /private/cv.txt Berlin

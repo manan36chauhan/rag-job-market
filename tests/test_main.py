@@ -41,6 +41,11 @@ def test_ask_rejects_invalid_questions(body):
     assert client.post("/ask", json=body).status_code == 422
 
 
+@pytest.mark.parametrize("body", [{}, {"profile": "zu kurz"}, {"profile": "x" * 20001}])
+def test_match_rejects_invalid_profiles(body):
+    assert client.post("/match", json=body).status_code == 422
+
+
 def test_ask_hides_internal_errors(monkeypatch):
     def fail(question):
         raise ConnectionRefusedError("internal detail")
