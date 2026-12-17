@@ -14,6 +14,7 @@ ADS_PER_QUESTION = 10
 MAX_AD_CHARS = 6000
 CONTEXT_TOKENS = 32768
 MAX_ANSWER_TOKENS = 6000
+NO_ANSWER = "Das Modell hat keine Antwort geliefert. Bitte versuche es noch einmal."
 
 # Keeps the model to the facts in the ads and lets it admit that nothing fits.
 SYSTEM_PROMPT = """\
@@ -72,7 +73,7 @@ def ask_model(prompt: str) -> str:
     with urllib.request.urlopen(request, timeout=300) as response:
         text = json.load(response)["message"]["content"].strip()
     # Empty if the model used up its tokens while still reasoning.
-    return text or "Das Modell hat keine Antwort geliefert. Bitte versuche es noch einmal."
+    return text or NO_ANSWER
 
 
 def answer(question: str) -> tuple[str, list[tuple]]:

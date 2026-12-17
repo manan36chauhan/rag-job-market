@@ -41,6 +41,7 @@ flowchart LR
 | `app/db.py` | Database tables, similarity search and city filter |
 | `app/rag.py` | Builds the prompt and asks the language model |
 | `app/main.py` | Web API with FastAPI |
+| `app/evaluate.py` | Measures the quality of the search and the answers |
 
 ## Getting started
 
@@ -90,13 +91,36 @@ The question "Gibt es Jobs mit Homeoffice in Berlin?" first returned "none found
 
 With the final settings, four out of four test runs with different random seeds named the same six matching jobs.
 
+## Evaluation
+
+`app/evaluate.py` tests the system with 30 made-up job ads and 20 questions. Each question has a list of the ads it should find, and four questions have no matching ad. The test data is in `app/eval_data.json` and is loaded into a separate database.
+
+| Measurement | Result |
+|---|---|
+| Expected ads in the top 5 search results | 24 of 27 (89%) |
+| Expected ads in the top 10 search results | 27 of 27 (100%) |
+| Questions where the answer cites exactly the expected ads | 20 of 20, in two out of two runs |
+| The same with reasoning off and temperature 0 | 18 of 20, in one run |
+
+The last row shows that the test can detect a weaker setup. One of its two failures was the same home office question that had failed with the real ads.
+
+These numbers are **better than what to expect from real ads**. The made-up ads are short and tidy, each fits into a single chunk, and the top 10 already covers a third of them. The test is most useful for noticing when a change makes the system worse.
+
+```bash
+# Search only, takes seconds
+docker compose run --rm app python -m app.evaluate
+
+# Search and answers, takes about three minutes on my computer
+docker compose run --rm app python -m app.evaluate --answers
+```
+
 ## Known limits
 
 - **Long lists can be incomplete.** In that same test, nine ads in Berlin mentioned remote, mobile or home office work. Three of them ranked below the top 10 and never reached the model.
 - **Only cities are filtered**, not regions or countries. The data also includes German-language ads from Switzerland.
 - **Stored ads are never updated or removed**, so some may have expired.
 - **Answers take time.** In my tests, they took between 8 and 37 seconds.
-- **There is no automated evaluation yet.** I checked the answers by hand with a small set of questions.
+- **The evaluation is small and uses made-up ads.** It doesn't cover long ads that are split into several chunks, and it only checks which ads are cited, not every statement in the answer.
 - **It is a local demo.** The API has no login or rate limit, and the database uses a simple default password.
 
 ## Data source
