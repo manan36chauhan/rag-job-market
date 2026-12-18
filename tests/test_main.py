@@ -65,3 +65,15 @@ def test_ask_passes_the_language_on(monkeypatch):
     client.post("/ask", json={"question": "Are there jobs?", "language": "en"})
     client.post("/ask", json={"question": "Gibt es Stellen?"})
     assert languages == ["en", "de"]
+
+
+def test_cv_upload_returns_the_text(monkeypatch):
+    monkeypatch.setattr(app.main, "read_cv", lambda data: f"Gelesen: {data.decode()}")
+    response = client.post("/cv-text", files={"file": ("cv.pdf", b"%PDF Inhalt", "application/pdf")})
+    assert response.json() == {"text": "Gelesen: %PDF Inhalt"}
+
+
+def test_unreadable_cv_upload_is_rejected():
+    response = client.post("/cv-text", files={"file": ("cv.png", b"kein Bild", "image/png")})
+    assert response.status_code == 422
+    assert "neither a PDF nor an image" in response.text

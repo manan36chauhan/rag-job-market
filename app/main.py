@@ -5,10 +5,11 @@ from pathlib import Path
 from typing import Annotated, Literal
 
 import psycopg
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, StringConstraints
 
+from app.cv_reader import MAX_BYTES, CVReadError, read_cv
 from app.db import connect
 from app.match import match_jobs
 from app.rag import answer
@@ -95,6 +96,25 @@ def match(request: MatchRequest) -> list[JobMatch]:
         logger.exception("Could not match the CV")
         raise HTTPException(503, "The database is not available.") from error
     return [JobMatch(**found._asdict()) for found in matches]
+
+
+class CVText(BaseModel):
+    """The text found in an uploaded CV."""
+
+    text: str
+
+
+@app.post("/cv-text")
+def cv_text(file: UploadFile) -> CVText:
+    """Read the text of a CV from a PDF or a photo. The file is not stored."""
+    # One byte more than allowed, so that read_cv can tell that it is too large.
+    data = file.file.read(MAX_BYTES + 1)
+    try:
+        text = read_cv(data)
+    except CVReadError as error:
+        raise HTTPException(422, str(error)) from error
+    # The same limit as for the CV text in /match
+    return CVText(text=text[:20000])
 
 
 # A normal function instead of "async def": FastAPI then runs it in a separate

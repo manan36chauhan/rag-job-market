@@ -11,6 +11,7 @@ import sys
 from datetime import date
 from pathlib import Path
 
+from app.cv_reader import read_cv_file
 from app.db import connect
 from app.match import Match, match_jobs
 from app.rag import MAX_AD_CHARS, NO_ANSWER, chat
@@ -107,11 +108,11 @@ def prepare_applications(profile: str, city: str = "", limit: int = JOBS_TO_PREP
     return files
 
 
-# Usage: python -m app.apply <CV text file> [city] [number of jobs]
+# Usage: python -m app.apply <CV as text, PDF or photo> [city] [number of jobs]
 if __name__ == "__main__":
     if len(sys.argv) < 2:
-        sys.exit("Usage: python -m app.apply <CV text file> [city] [number of jobs]")
-    cv_text = Path(sys.argv[1]).read_text("utf-8-sig")
+        sys.exit("Usage: python -m app.apply <CV as text, PDF or photo> [city] [number of jobs]")
+    cv_text = read_cv_file(Path(sys.argv[1]))
     city = sys.argv[2] if len(sys.argv) > 2 else ""
     limit = int(sys.argv[3]) if len(sys.argv) > 3 else JOBS_TO_PREPARE
     print("Writing cover letter drafts. This takes about a minute per job.")

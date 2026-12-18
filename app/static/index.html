@@ -58,6 +58,15 @@
   #match-form label { flex-basis: 100%; font-weight: 600; }
   #match-form textarea { flex-basis: 100%; min-height: 11rem; resize: vertical; }
   #match-hint { margin-bottom: .75rem; }
+  .upload { display: flex; flex-basis: 100%; flex-wrap: wrap; gap: .25rem .75rem; align-items: center; }
+  form .upload button {
+    padding: .4rem .9rem;
+    border: 1px solid var(--line);
+    background: none;
+    color: var(--text);
+    font-weight: 400;
+  }
+  .upload .hint { margin: 0; }
   .hint { margin: .75rem 0 0; color: var(--muted); font-size: .875rem; }
   input, textarea {
     flex: 1;
@@ -147,6 +156,11 @@
   <div id="match-mode" hidden>
     <form id="match-form">
       <label for="profile" data-text="profile"></label>
+      <div class="upload">
+        <button type="button" id="upload" data-text="upload"></button>
+        <input type="file" id="cv-file" accept=".pdf,image/*" hidden>
+        <span class="hint" data-text="uploadHint"></span>
+      </div>
       <textarea id="profile" minlength="30" maxlength="20000" required data-placeholder="profileExample"></textarea>
       <input id="city" data-label="city" data-placeholder="cityOptional" maxlength="100">
       <button data-text="match"></button>
@@ -202,7 +216,12 @@ const TEXT = {
     city: "Wunschort",
     cityOptional: "Wunschort (optional)",
     match: "Passende Stellen finden",
-    privacy: "Der Text wird nur für diesen Abgleich verwendet und nicht gespeichert.",
+    privacy: "Datei und Text werden nur für diesen Abgleich verwendet und nicht gespeichert.",
+    upload: "PDF oder Foto hochladen",
+    uploadHint: "oder den Text einfügen",
+    reading: "Der Text wird gelesen. Bei Fotos und Scans dauert das einige Sekunden.",
+    checkText: "Prüfe den erkannten Text und korrigiere Fehler, bevor du abgleichst.",
+    unreadable: "Diese Datei konnte nicht gelesen werden. Möglich sind PDFs und Fotos bis 10 MB.",
     answer: "Antwort",
     cited: "Genannte Anzeigen",
     other: (count) => `Weitere geprüfte Anzeigen (${count})`,
@@ -235,7 +254,12 @@ const TEXT = {
     city: "Preferred city",
     cityOptional: "Preferred city (optional)",
     match: "Find matching jobs",
-    privacy: "The text is only used for this match and is not stored.",
+    privacy: "The file and the text are only used for this match and are not stored.",
+    upload: "Upload a PDF or photo",
+    uploadHint: "or paste the text",
+    reading: "Reading the text. Photos and scans take a few seconds.",
+    checkText: "Check the text found and fix any mistakes before matching.",
+    unreadable: "This file couldn't be read. PDFs and photos up to 10 MB work.",
     answer: "Answer",
     cited: "Ads cited",
     other: (count) => `Other ads checked (${count})`,
@@ -451,6 +475,31 @@ $("match-form").addEventListener("submit", (event) => {
     invalid: t("matchInvalid"),
     show: showMatches,
   });
+});
+// A CV as PDF or photo: the server reads the text, and it goes into the text
+// box, so that mistakes of the text recognition can be fixed before matching.
+$("upload").addEventListener("click", () => $("cv-file").click());
+$("cv-file").addEventListener("change", async () => {
+  const file = $("cv-file").files[0];
+  if (!file) return;
+  const body = new FormData();
+  body.append("file", file);
+  setBusy(true);
+  clearResults();
+  $("status").className = "";
+  $("status").textContent = t("reading");
+  try {
+    const response = await fetch("/cv-text", { method: "POST", body });
+    if (!response.ok) throw new Error(response.status);
+    $("profile").value = (await response.json()).text;
+    $("status").textContent = t("checkText");
+  } catch (error) {
+    $("status").className = "error";
+    $("status").textContent = error.message === "422" ? t("unreadable") : t("noResponse");
+  } finally {
+    setBusy(false);
+    $("cv-file").value = "";  // the same file can be chosen again
+  }
 });
 $("form").addEventListener("submit", (event) => {
   event.preventDefault();

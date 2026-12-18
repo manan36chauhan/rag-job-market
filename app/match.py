@@ -13,6 +13,7 @@ from typing import NamedTuple
 import numpy as np
 import psycopg
 
+from app.cv_reader import read_cv_file
 from app.db import REMOTE_LOCATIONS, connect, find_locations
 from app.embeddings import embed
 from app.ingest import split_into_chunks
@@ -126,9 +127,9 @@ Masterabschluss in Informatik. Masterarbeit über Objekterkennung in Bildern mit
 Projekt: Fragesystem mit RAG, Python, FastAPI, PostgreSQL und Docker.
 Ich suche eine Stelle als AI Engineer oder Machine Learning Engineer."""
 
-# Usage: python -m app.match [CV text file] [city]
+# Usage: python -m app.match [CV as text, PDF or photo] [city]
 if __name__ == "__main__":
-    profile = Path(sys.argv[1]).read_text("utf-8-sig") if len(sys.argv) > 1 else SAMPLE_PROFILE
+    profile = read_cv_file(Path(sys.argv[1])) if len(sys.argv) > 1 else SAMPLE_PROFILE
     city = sys.argv[2] if len(sys.argv) > 2 else ""
     with connect() as conn:
         for match in match_jobs(conn, profile, city):

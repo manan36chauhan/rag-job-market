@@ -28,6 +28,8 @@ jobs:
       # CPU-only torch, as in the Dockerfile
       - run: pip install torch --index-url https://download.pytorch.org/whl/cpu
       - run: pip install -r requirements-dev.txt
+      # Tesseract for the tests that read CVs from images
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-deu
       - run: python -m pytest -v
 
   # Search and CV matching on the made-up ads. Fails if a result gets worse than

@@ -53,6 +53,7 @@ flowchart LR
 | `app/rag.py` | Builds the prompt and asks the language model |
 | `app/agent.py` | Alternative to `rag.py`: the model chooses which tools to use |
 | `app/match.py` | Ranks the jobs for a CV and explains each score |
+| `app/cv_reader.py` | Reads a CV from a PDF, or from a scan or photo with OCR |
 | `app/web_search.py` | Searches the web with the Tavily API, used as a tool by the agent |
 | `app/apply.py` | Writes a cover letter draft for each job that fits a CV |
 | `app/send_application.py` | Sends one finished application by email, only after confirmation |
@@ -93,12 +94,27 @@ docker compose run --rm app python -m app.db "Stelle als Softwareentwickler"
 
 ![Web page with a short CV and a ranked list of made-up jobs, each with shared and missing skills](docs/cv-matching.png)
 
-On the web page, choose "Lebenslauf abgleichen" ("Match a CV") and paste the CV as text. The CV is processed locally and never stored. This part doesn't use the language model, so it only takes a moment.
+On the web page, choose "Lebenslauf abgleichen" ("Match a CV"), then paste the CV as text or upload it as a PDF or photo. The CV is processed locally and never stored. This part doesn't use the language model, so it only takes a moment.
 
-It also works on the command line. Save the CV as a text file (UTF-8) in a folder called `private`, which Git ignores. The city is optional.
+#### CVs as PDF or photo
+
+`app/cv_reader.py` reads the text of a CV. A PDF from a word processor contains the text, which `pypdf` reads directly. A scanned PDF or a photo contains only pixels, so the text is recognised with OCR (Tesseract, German and English). Before that, the image is prepared:
+
+- turned upright, if a phone saved it sideways,
+- converted to grey and enlarged if it is small, as Tesseract misses small letters,
+- given more contrast, so that grey text on grey paper becomes black on white.
+
+The file type is taken from the file's first bytes, not from its name. Files over 10 MB, PDFs with more than 5 pages and password-protected PDFs are refused.
+
+OCR makes mistakes. In my test photo, "SQL" became "SOL" and "AI" became "Al". On the web page, the text therefore goes into the text box first, so it can be corrected before matching. With made-up test images, OCR found all words in clean or slightly tilted images, and lost a few words in blurry, heavily compressed ones.
+
+It also works on the command line. Save the CV as a text file (UTF-8), PDF or photo in a folder called `private`, which Git ignores. The city is optional.
 
 ```bash
 docker compose run --rm -v "${PWD}/private:/private:ro" app python -m app.match /private/cv.txt Berlin
+
+# Show the text read from a PDF or photo
+docker compose run --rm -v "${PWD}/private:/private:ro" app python -m app.cv_reader /private/cv.pdf
 ```
 
 Each job gets a score from text similarity (55%), shared skills (35%) and location (10%). The output also lists the skills the CV is missing.
@@ -249,7 +265,7 @@ docker compose run --rm -p 127.0.0.1:8080:8080 -v "${PWD}/docs:/code/docs" app p
 
 ## Tests
 
-The tests cover HTML cleaning, language detection, chunking, city detection, the keyword search, CV matching, the agent loop, web search, application drafts, email sending, the API and whether the data of the online demo is up to date. They need neither the language model nor a database, and use fake versions of Tavily and the email server. GitHub runs them on every push to `main`, together with the evaluation.
+The tests cover HTML cleaning, language detection, chunking, city detection, reading CVs from PDFs and images, the keyword search, CV matching, the agent loop, web search, application drafts, email sending, the API and whether the data of the online demo is up to date. They need neither the language model nor a database, and use fake versions of Tavily and the email server. GitHub runs them on every push to `main`, together with the evaluation.
 
 ```bash
 docker compose run --rm tests
