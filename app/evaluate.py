@@ -22,6 +22,15 @@ from app.match import match_jobs
 from app.rag import ADS_PER_QUESTION, NO_ANSWER, answer
 
 EVAL_DATABASE = "rag_eval"
+# The results of the current version. With --check, the evaluation fails if a
+# change makes any of them worse, which GitHub runs on every push.
+MINIMUMS = {
+    "search top 3": 23,
+    "search top 5": 25,
+    "search top 10": 27,
+    "CV best job first": 10,
+    "CV best job in top 3": 10,
+}
 DATA = json.loads(Path(__file__).with_name("eval_data.json").read_text(encoding="utf-8"))
 
 
@@ -59,7 +68,7 @@ def load_ads() -> None:
             )
 
 
-def evaluate_search() -> None:
+def evaluate_search() -> dict[str, int]:
     """Check how many of the expected ads are among the search results."""
     found_3 = found_5 = found_10 = total = 0
     print("SEARCH")
@@ -78,9 +87,10 @@ def evaluate_search() -> None:
     print(f"  Expected ads in the top 3:  {found_3}/{total} ({found_3 / total:.0%})")
     print(f"  Expected ads in the top 5:  {found_5}/{total} ({found_5 / total:.0%})")
     print(f"  Expected ads in the top 10: {found_10}/{total} ({found_10 / total:.0%})")
+    return {"search top 3": found_3, "search top 5": found_5, "search top 10": found_10}
 
 
-def evaluate_matching() -> None:
+def evaluate_matching() -> dict[str, int]:
     """Check how high the best job for each CV profile is ranked."""
     ranks = []
     print("\nCV MATCHING")
@@ -91,8 +101,16 @@ def evaluate_matching() -> None:
             ranks.append(rank)
             if rank > 1:
                 print(f"  Ranked {rank} instead of 1: {case['expected']}")
-    print(f"  Best job ranked first:    {sum(rank == 1 for rank in ranks)}/{len(ranks)}")
-    print(f"  Best job in the top 3:    {sum(rank <= 3 for rank in ranks)}/{len(ranks)}")
+    first, top_3 = sum(rank == 1 for rank in ranks), sum(rank <= 3 for rank in ranks)
+    print(f"  Best job ranked first:    {first}/{len(ranks)}")
+    print(f"  Best job in the top 3:    {top_3}/{len(ranks)}")
+    return {"CV best job first": first, "CV best job in top 3": top_3}
+
+
+def worse_than_minimums(results: dict[str, int]) -> list[str]:
+    """Return a line for every result below its minimum."""
+    return [f"{name}: {results[name]}, expected at least {minimum}"
+            for name, minimum in MINIMUMS.items() if results[name] < minimum]
 
 
 def cited_numbers(text: str) -> set[int]:
@@ -131,10 +149,15 @@ def evaluate_answers(title: str, answer) -> None:
 if __name__ == "__main__":
     use_eval_database()
     load_ads()
-    evaluate_search()
-    evaluate_matching()
+    results = evaluate_search() | evaluate_matching()
     # The answers take several minutes, so they are optional.
     if "--answers" in sys.argv:
         evaluate_answers(f"ANSWERS (one search, {ADS_PER_QUESTION} ads per question)", answer)
     if "--agent" in sys.argv:
         evaluate_answers("AGENT ANSWERS (the model chooses the tools)", agent.answer)
+    if "--check" in sys.argv:
+        if problems := worse_than_minimums(results):
+            # print, not sys.exit(text): the GitHub summary only shows normal output.
+            print("\nWORSE THAN BEFORE:\n  " + "\n  ".join(problems))
+            sys.exit(1)
+        print("\nAll results are at least as good as before.")

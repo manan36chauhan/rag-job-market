@@ -197,9 +197,14 @@ The CV matching comes from my earlier project [ai-job-matcher](https://github.co
 
 These numbers are **better than what to expect from real ads**. The made-up ads are short and tidy, each fits into a single chunk, and the top 10 already covers a third of them. The test is most useful for noticing when a change makes the system worse.
 
+**GitHub checks this on every push.** A second job in `.github/workflows/tests.yml` starts the same Postgres with pgvector, loads the made-up ads and runs the search and CV matching evaluation with `--check`. It fails if any result drops below the minimums in `app/evaluate.py`, which are the current results, and shows the numbers on the run's summary page. When a change improves a result, I raise its minimum. The answers need the language model and a graphics card, so I still evaluate them locally.
+
 ```bash
 # Search and CV matching, takes seconds
 docker compose run --rm app python -m app.evaluate
+
+# The same, but fail if a result is worse than before (as on GitHub)
+docker compose run --rm app python -m app.evaluate --check
 
 # With the answers, takes about three minutes on my computer
 docker compose run --rm app python -m app.evaluate --answers
@@ -227,7 +232,7 @@ docker compose run --rm -p 127.0.0.1:8080:8080 -v "${PWD}/docs:/code/docs" app p
 
 ## Tests
 
-The tests cover HTML cleaning, language detection, chunking, city detection, the keyword search, CV matching, the agent loop, web search, application drafts, email sending, the API and whether the data of the online demo is up to date. They need neither the language model nor a database, and use fake versions of Tavily and the email server, and GitHub runs them on every push to `main`.
+The tests cover HTML cleaning, language detection, chunking, city detection, the keyword search, CV matching, the agent loop, web search, application drafts, email sending, the API and whether the data of the online demo is up to date. They need neither the language model nor a database, and use fake versions of Tavily and the email server. GitHub runs them on every push to `main`, together with the evaluation.
 
 ```bash
 docker compose run --rm tests
