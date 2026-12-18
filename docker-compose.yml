@@ -34,6 +34,10 @@ services:
       DATABASE_URL: postgresql://rag:rag@db:5432/rag
       OLLAMA_URL: http://ollama:11434
       OLLAMA_MODEL: gemma4:12b
+    env_file:
+      # Keys such as TAVILY_API_KEY. Optional, so everything else works without .env
+      - path: .env
+        required: false
     volumes:
       # Use the local code, so edits apply without rebuilding the image
       - ./app:/code/app

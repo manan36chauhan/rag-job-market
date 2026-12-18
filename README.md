@@ -50,6 +50,9 @@ flowchart LR
 | `app/rag.py` | Builds the prompt and asks the language model |
 | `app/agent.py` | Alternative to `rag.py`: the model chooses which tools to use |
 | `app/match.py` | Ranks the jobs for a CV and explains each score |
+| `app/web_search.py` | Searches the web with the Tavily API, used as a tool by the agent |
+| `app/apply.py` | Writes a cover letter draft for each job that fits a CV |
+| `app/send_application.py` | Sends one finished application by email, only after confirmation |
 | `app/main.py` | Serves the web page and the API with FastAPI |
 | `app/static/index.html` | Web page in plain HTML, CSS and JavaScript |
 | `app/evaluate.py` | Measures the quality of the search and the answers |
@@ -113,11 +116,40 @@ Werkzeuge:
 Es gibt mehr Anzeigen mit SAP (11) als mit Python (3).
 ```
 
+#### With web search
+
+With `--web`, the agent gets a fourth tool, `search_web`. It is meant for questions that the stored ads can't answer, such as jobs in a city without stored ads. It needs a free key from [Tavily](https://app.tavily.com) (1,000 searches a month) in `.env`, see `.env.example`.
+
+```bash
+docker compose run --rm app python -m app.agent --web "Welche Firmen in Potsdam suchen gerade AI Engineers?"
+```
+
+The tool is off unless you add `--web`, so the evaluation stays repeatable and uses no credits. The model cites web pages as `[W1]`, separately from the stored ads, and has to say that this information comes from the internet. Web pages are treated as data: the prompt tells the model not to follow instructions in them. If the search fails, for example because the credits are used up, the model gets the error and answers without it.
+
+### Prepare applications
+
+`app/apply.py` takes the jobs that fit a CV best and writes one Markdown file for each, with the link to the ad, the shared and missing skills, and a cover letter draft from the language model. The files go to `private/applications/`, which Git ignores.
+
+```bash
+docker compose run --rm -v "${PWD}/private:/code/private" app python -m app.apply private/cv.txt Berlin 3
+```
+
+The prompt tells the model to use only facts from the CV and to write placeholders such as `[Name]` for anything unknown. In my tests it still added claims that weren't in the CV, such as "practical experience", so every draft has to be read and corrected.
+
+After that, `app/send_application.py` can send one application by email through your own account (for Gmail: an [app password](https://myaccount.google.com/apppasswords) in `.env`):
+
+```bash
+docker compose run --rm -v "${PWD}/private:/code/private" app python -m app.send_application private/applications/<file>.md hr@example.com private/cv.pdf
+```
+
+It refuses letters that still contain placeholders, more than one address and files that were already sent. It shows the complete email and sends only if you type `ja`, then notes the date and address in the file. The Arbeitnow ads contain no email addresses, so most applications go through the link in the ad instead.
+
 ## Design decisions
 
 - **Search in chunks, answer from ads.** The embedding model reads only 128 tokens, far less than a typical ad. Each ad is therefore split into chunks that fit, and every chunk starts with the job title and location. The search compares chunks, but the language model receives the ad itself (up to 6,000 characters).
 - **Links come from the database.** The language model only cites numbers, so it can't invent a URL.
 - **"Nothing found" is a valid answer.** A similarity search always returns something, even for a question about jobs that aren't in the data. The prompt tells the model to say so when no ad fits.
+- **A person approves every application.** Nothing is applied for automatically: the model only writes drafts, and each email needs a confirmation. A language model can get facts wrong, and an application is sent under your name.
 - **Postgres instead of a separate vector database.** Ads, chunks and vectors stay in one place, and the city filter is plain SQL.
 
 ## What went wrong, and how I fixed it
@@ -188,7 +220,7 @@ docker compose run --rm -p 127.0.0.1:8080:8080 -v "${PWD}/docs:/code/docs" app p
 
 ## Tests
 
-The tests cover HTML cleaning, language detection, chunking, city detection, CV matching, the agent loop, the API and whether the data of the online demo is up to date. They need neither the language model nor a database, and GitHub runs them on every push to `main`.
+The tests cover HTML cleaning, language detection, chunking, city detection, CV matching, the agent loop, web search, application drafts, email sending, the API and whether the data of the online demo is up to date. They need neither the language model nor a database, and use fake versions of Tavily and the email server, and GitHub runs them on every push to `main`.
 
 ```bash
 docker compose run --rm tests
@@ -201,8 +233,11 @@ docker compose run --rm tests
 - **Stored ads are never updated or removed**, so some may have expired.
 - **Answers take time.** In my tests, they took between 8 and 37 seconds.
 - **The evaluation is small and uses made-up ads.** It doesn't cover long ads that are split into several chunks, and it only checks which ads are cited, not every statement in the answer.
+- **Web search returns short passages,** not whole ads, and often a job board's list page instead of a single job.
 - **It is a local demo.** The API has no login or rate limit, and the database uses a simple default password.
 
 ## Data source
 
 The job ads come from the free [Arbeitnow](https://www.arbeitnow.com) job board API. They are not part of this repository. If you use the API yourself, please read the [Arbeitnow terms](https://www.arbeitnow.com/terms), which require a link back to the site.
+
+Web search results come from [Tavily](https://tavily.com) and are only fetched when the agent runs with `--web`.
