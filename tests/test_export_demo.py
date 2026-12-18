@@ -30,7 +30,10 @@ def test_every_question_has_an_answer_in_both_languages():
 
 def test_market_numbers_are_up_to_date():
     # json turns the [name, count] pairs into lists, as the web page receives them.
-    assert DEMO["market"] == json.loads(json.dumps(market_stats(DATA["ads"])))
+    # The job fields need the trained classifier, which the tests don't have.
+    counted = {key: value for key, value in DEMO["market"].items()
+               if key not in ("fields", "field_accuracy")}
+    assert counted == json.loads(json.dumps(market_stats(DATA["ads"])))
 
 
 def test_demo_uses_the_same_charts_as_the_web_page():

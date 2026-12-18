@@ -15,6 +15,7 @@ from datetime import date
 
 import psycopg
 
+from app import fields
 from app.db import GERMAN_CITY_NAMES, REMOTE_LOCATIONS, city_names, connect
 from app.match import extract_skills
 
@@ -113,14 +114,31 @@ def market_stats(ads: Iterable[dict]) -> dict:
     }
 
 
+def field_stats(pairs: list, saved: dict | None = None) -> dict:
+    """The job fields predicted by the classifier (app/fields.py), if it was trained.
+
+    Returns the number of ads per field, largest first, and how often the
+    classifier was right on test ads when it was sure enough to name a field,
+    so that the page can say how reliable the chart is.
+    """
+    saved = saved or fields.load()
+    if saved is None:
+        return {"fields": [], "field_accuracy": None}
+    counts = Counter(fields.predict(saved["model"], pairs))
+    return {"fields": sorted(counts.items(), key=lambda item: (-item[1], item[0])),
+            "field_accuracy": saved["report"]["confident"]["accuracy"]}
+
+
 def stored_market_stats(conn: psycopg.Connection) -> dict:
     """The numbers for the ads in the database."""
     rows = conn.execute(
         "SELECT title, company, location, description, published_at::date FROM jobs").fetchall()
-    return market_stats(
+    stats = market_stats(
         {"title": title, "company": company, "location": location,
          "description": description, "published": published}
         for title, company, location, description, published in rows)
+    ads = fields.load_ads(conn) if fields.MODEL_FILE.is_file() else []
+    return {**stats, **field_stats(fields.pairs_of(ads))}
 
 
 if __name__ == "__main__":

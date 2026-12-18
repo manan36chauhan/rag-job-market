@@ -4,7 +4,7 @@ from datetime import date
 
 import pytest
 
-from app.market import REMOTE_WORDS, city_of, job_level, market_stats
+from app.market import REMOTE_WORDS, city_of, field_stats, job_level, market_stats
 
 
 def ad(title="Entwickler (m/w/d)", company="Beispiel GmbH", location="Berlin",
@@ -81,3 +81,24 @@ def test_days_show_at_most_the_last_30():
     stats = market_stats([ad(published=date(2026, 10, 1)), ad(published=date(2026, 12, 18))])
     assert len(stats["days"]) == 30
     assert stats["days"][0] == ["2026-11-19", 0] and stats["days"][-1] == ["2026-12-18", 1]
+
+
+class FakeModel:
+    """Sure of IT for texts that mention Python, otherwise unsure between the two."""
+
+    classes_ = ["it", "sales"]
+
+    def predict_proba(self, pairs):
+        import numpy as np
+        return np.array([[0.9, 0.1] if "Python" in text else [0.2, 0.3] for text, _ in pairs])
+
+
+def test_fields_are_counted_with_the_tested_accuracy():
+    saved = {"model": FakeModel(), "report": {"confident": {"accuracy": 0.777}}}
+    pairs = [("Python-Entwickler", None), ("Vertrieb", None), ("Python und SQL", None)]
+    assert field_stats(pairs, saved) == {"fields": [("it", 2), ("other", 1)], "field_accuracy": 0.777}
+
+
+def test_no_fields_before_the_classifier_is_trained(monkeypatch):
+    monkeypatch.setattr("app.fields.load", lambda: None)
+    assert field_stats([("Python", None)]) == {"fields": [], "field_accuracy": None}

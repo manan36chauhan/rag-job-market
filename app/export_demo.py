@@ -7,6 +7,8 @@ to the evaluation questions. Run this again after changing one of them.
 
 import json
 import sys
+
+import numpy as np
 from datetime import date
 from pathlib import Path
 
@@ -15,7 +17,7 @@ from app.apply import OUTPUT_FOLDER, file_name
 from app.db import COUNTRIES, GERMAN_CITY_NAMES, REMOTE_LOCATIONS, connect
 from app.embeddings import embed
 from app.evaluate import DATA, cited_numbers, load_ads, use_eval_database
-from app.market import market_stats
+from app.market import field_stats, market_stats
 from app.ingest import MAX_TOKENS, split_into_chunks
 from app.rag import NO_ANSWERS, answer
 
@@ -108,6 +110,12 @@ def example_digest(today: date) -> dict:
     return {"profile": profile["profile"], "city": profile["city"], "text": text}
 
 
+def ad_vectors(ads: list[dict]) -> np.ndarray:
+    """One vector per ad, the average of its passages, as in app/fields.py."""
+    vectors = np.array([np.mean(ad["vectors"], axis=0) for ad in ads])
+    return vectors / np.linalg.norm(vectors, axis=1, keepdims=True)
+
+
 def record_answers(language: str) -> list[dict]:
     """Ask the language model every evaluation question and keep its answers.
 
@@ -141,13 +149,15 @@ if __name__ == "__main__":
         answers = {language: record_answers(language) for language in ("de", "en")}
     data = {
         "settings": export_settings(),
-        "ads": export_ads(),
+        "ads": (ads := export_ads()),
         "profiles": [{"profile": p["profile"], "city": p["city"]} for p in DATA["profiles"]],
         "recordedOn": recorded_on,
         "answers": answers,
         "exampleDigest": example_digest(date.today()),
         # The made-up ads have no dates, so the demo has no chart of new ads per day.
-        "market": market_stats(DATA["ads"]),
+        # The fields come from the classifier trained on the real ads, if it was trained.
+        "market": {**market_stats(DATA["ads"]), **field_stats(list(zip(
+            [f"{ad['title']}\n{ad['description']}" for ad in ads], ad_vectors(ads))))},
     }
     DASHBOARD_COPY.write_text(DASHBOARD.read_text("utf-8"), encoding="utf-8")
     OUTPUT.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")

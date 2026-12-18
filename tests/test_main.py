@@ -96,7 +96,9 @@ def test_market_returns_the_numbers(monkeypatch):
     monkeypatch.setattr(app.main, "connect", NoDatabase)
     monkeypatch.setattr(app.main, "stored_market_stats", lambda conn: numbers)
     response = client.get("/market")
-    assert response.status_code == 200 and response.json() == numbers
+    # Without a trained classifier, the job fields are empty.
+    assert response.status_code == 200
+    assert response.json() == {**numbers, "fields": [], "field_accuracy": None}
 
 
 def test_market_without_database_says_so(monkeypatch):

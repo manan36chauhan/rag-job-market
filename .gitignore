@@ -14,3 +14,6 @@ __pycache__/
 
 # Personal files, such as a CV
 private/
+
+# The trained job field classifier (python -m app.fields recreates it)
+app/models/

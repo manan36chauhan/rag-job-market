@@ -58,6 +58,7 @@ flowchart LR
 | `app/apply.py` | Writes a cover letter draft for each job that fits a CV |
 | `app/send_application.py` | Sends one finished application by email, only after confirmation |
 | `app/market.py` | Counts skills, places, career levels and new ads for the dashboard |
+| `app/fields.py` | Trains and tests a classifier that sorts ads into job fields |
 | `app/static/dashboard.js` | Draws the dashboard; shared with the online demo |
 | `app/digest.py` | Daily digest: loads new ads, matches them to a CV, writes drafts and emails you a summary |
 | `app/main.py` | Serves the web page and the API with FastAPI |
@@ -208,9 +209,54 @@ With the sample CV, the first run on real ads took 32 seconds, including one dra
 
 The tab "Marktüberblick" / "Market overview" shows what the stored ads ask for: the most named skills, the cities, the career levels, how many ads mention home office, and how many new ads were published per day. `app/market.py` counts, the API returns the numbers at `/market`, and `app/static/dashboard.js` draws them. The charts are plain HTML tables with bars drawn on top, so every value can be read with a screen reader or the keyboard, and each bar has a tooltip. The online demo shows the same charts for the made-up ads.
 
-With the 203 real ads on 18 December 2026: SAP was the most named skill (18 ads), then Excel and Python (13 each). Berlin had the most ads (31), followed by Zürich (20), because Arbeitnow also lists German-language ads from Switzerland. 58% of the ads mention home office, and 15% are for students or beginners.
+With 936 real ads from 12 to 18 December 2026: Python was the most named skill (75 ads), then Excel (66), Azure and SQL (56 each). Berlin had the most ads (192), followed by München (72) and Zürich (51), because Arbeitnow also lists German-language ads from Switzerland. 54% of the ads mention home office, and 18% are for students or beginners. With only the first 203 ads, SAP had been first, which shows how much a small sample can mislead.
 
-Two of the numbers are estimates from words. At first, home office counted every "remote" and "hybrid", which also matched "Remote Monitoring" and "hybride IT-Infrastruktur". These terms are now excluded. A sentence such as "not for you if you want to work remotely" still counts. The career level comes from the job title, and half of the titles don't name one. The chart of new ads per day only becomes useful over time: so far the ads cover three days.
+Two of the numbers are estimates from words. At first, home office counted every "remote" and "hybrid", which also matched "Remote Monitoring" and "hybride IT-Infrastruktur". These terms are now excluded. A sentence such as "not for you if you want to work remotely" still counts. The career level comes from the job title, and half of the titles don't name one. The chart of new ads per day grows with every run of the daily digest.
+
+### Job field classifier
+
+`app/fields.py` trains a model that sorts each ad into one of seven job fields: IT, marketing, sales, management, finance, engineering and HR. The dashboard uses it to show how many ads each field has, also for ads that the job board didn't categorise.
+
+**Labels.** Arbeitnow gives many ads categories ("tags"), such as "Online Marketing" or "System and Network Administration". 942 German ads from 14 pages had 388 different tags, including company names, "Remote" and "Vollzeit". I mapped the common ones to the seven fields by hand (`FIELDS` in `app/fields.py`). An ad whose tags name exactly one field gets that label: 721 of 936 stored ads. The labels are noisy: "Entwicklung" is usually software, but a "Konstrukteur" ad carries it too, and the job board tags "Software Test Engineer" as engineering.
+
+**Features.** The words of the ad (TF-IDF) and its meaning: the average of the embeddings of its passages, which are already stored for the search. A logistic regression learns from both side by side, with weights so that small fields such as HR count as much as IT. The regularisation is chosen inside the training data only.
+
+**Test.** A 5-fold cross-validation, split by company: all ads of a company are either in training or in testing. Companies post the same job several times, and a copy on both sides would make the result look better than it is.
+
+| Method | Accuracy | Macro F1 |
+|---|---|---|
+| Always the most common field (IT) | 30.9% | 0.067 |
+| Words only | 75.3% | 0.682 |
+| Embeddings only | 72.3% | 0.689 |
+| **Words and embeddings** | **77.7%** | **0.754** |
+
+Words alone and embeddings alone were about equally good, so I first expected the embeddings to win. Together they were clearly better: words catch decisive terms such as "SAP" or "Personalreferent", and the embeddings catch the same meaning in other words. Trying other regularisation strengths by hand changed the accuracy by at most 4.4 points (words) and 2.5 points (embeddings), and the default was the best or close to it.
+
+| Field | Ads | F1 |
+|---|---|---|
+| HR | 29 | 0.95 |
+| Marketing | 140 | 0.91 |
+| IT | 223 | 0.85 |
+| Finance | 45 | 0.72 |
+| Sales | 118 | 0.71 |
+| Management | 117 | 0.64 |
+| Engineering | 49 | 0.52 |
+
+Engineering is confused with IT and management, partly because of the noisy labels above. Management is a vague field: a team lead in IT can carry the tag "Team Leader". The 77.7% therefore partly measures how well the model agrees with the job board's tags, not only how right it is.
+
+**Unsure predictions.** The seven fields come from office jobs. The demo's made-up ads also include nurses, cooks and drivers, and the model put a nurse into finance and a cook into engineering. It was unsure about them, though: 0.21 to 0.32 probability, against 0.5 and more for clear cases. Below a probability of 0.33, an ad therefore gets no field and counts as "uncertain or another field". In the cross-validation, 88.6% of the labelled ads still got a field, and 81.7% of those were right, up from 77.7%. Of the ads without a usable tag, 27% were uncertain, against 11% of the labelled ones, which fits: they are more often outside the seven fields. In the demo, 12 of the 30 made-up ads are uncertain, mostly care, restaurant, driving and teaching jobs.
+
+```bash
+# Test the methods and train the final model (takes about 8 minutes on my CPU)
+docker compose run --rm app python -m app.fields
+
+# Only test
+docker compose run --rm app python -m app.fields --check
+```
+
+The trained model is saved in `app/models/`, which Git ignores: it is made from the ads in your own database. It needs ads with tags; `app/ingest.py` stores them, and fills them in for ads loaded before. Without a trained model, the dashboard leaves the job field chart out. The dashboard shows the 81.7%, the accuracy of the fields it displays.
+
+One mistake I made: the first saved model couldn't be loaded by the web app. `python -m app.fields` runs the file as `__main__`, and the model file referred to its helper functions as `__main__.texts_of`. The command now runs the code of the imported module `app.fields`, and a test checks that a saved model contains no reference to `__main__`.
 
 ## Design decisions
 
@@ -318,7 +364,7 @@ docker compose run --rm -p 127.0.0.1:8080:8080 -v "${PWD}/docs:/code/docs" app p
 
 ## Tests
 
-The tests cover HTML cleaning, language detection, chunking, city detection, reading CVs from PDFs and images, the keyword search, CV matching, the agent loop, web search, application drafts, email sending, the daily digest, the dashboard numbers, the API and whether the data of the online demo is up to date. They need neither the language model nor a database, and use fake versions of Tavily and the email server. GitHub runs them on every push to `main`, together with the evaluation.
+The tests cover HTML cleaning, language detection, chunking, city detection, reading CVs from PDFs and images, the keyword search, CV matching, the agent loop, web search, application drafts, email sending, the daily digest, the dashboard numbers, the job field classifier, the API and whether the data of the online demo is up to date. They need neither the language model nor a database, and use fake versions of Tavily and the email server. GitHub runs them on every push to `main`, together with the evaluation.
 
 ```bash
 docker compose run --rm tests

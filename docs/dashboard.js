@@ -24,6 +24,13 @@ const TEXT = {
     levelsHint: "Aus dem Stellentitel erkannt",
     levelNames: { student: "Praktikum, Werkstudent, Ausbildung", junior: "Junior, Einstieg", none: "Ohne Angabe", senior: "Senior, Leitung" },
     remoteCity: "Nur remote",
+    fields: "Berufsfelder",
+    fieldsHint: (accuracy) => `Von einem Klassifikator geschätzt, den ich mit den Kategorien der Anzeigen trainiert habe. `
+      + `Bei Anzeigen, die er nicht kannte, lag er in ${accuracy} % der Fälle richtig. `
+      + `Ist er unsicher, etwa bei Pflege oder Gastronomie, die zu keinem der Felder passen, nennt er kein Feld.`,
+    fieldNames: { it: "IT und Software", marketing: "Marketing und Medien", sales: "Vertrieb und Kundenservice",
+      management: "Projekte und Management", finance: "Finanzen", engineering: "Technik und Qualität", hr: "Personal",
+      other: "Unsicher oder anderes Feld" },
     days: "Neue Anzeigen pro Tag",
     daysHint: "Nach dem Datum der Veröffentlichung. Der tägliche Digest lädt jeden Tag neue Anzeigen.",
     asTable: "Als Tabelle",
@@ -54,6 +61,13 @@ const TEXT = {
     levelsHint: "Recognised from the job title",
     levelNames: { student: "Internship, working student, apprenticeship", junior: "Junior, entry level", none: "Not stated", senior: "Senior, management" },
     remoteCity: "Fully remote",
+    fields: "Job fields",
+    fieldsHint: (accuracy) => `Estimated by a classifier that I trained on the categories of the ads. `
+      + `On ads it hadn't seen, it was right ${accuracy}% of the time. `
+      + `When it is unsure, as with care or restaurant jobs that fit none of the fields, it names no field.`,
+    fieldNames: { it: "IT and software", marketing: "Marketing and media", sales: "Sales and customer service",
+      management: "Projects and management", finance: "Finance", engineering: "Engineering and quality", hr: "HR",
+      other: "Uncertain or another field" },
     days: "New ads per day",
     daysHint: "By publication date. The daily digest loads new ads every day.",
     asTable: "As a table",
@@ -271,6 +285,8 @@ export function renderDashboard(root, stats, language) {
     barChart(text.skills, text.skillsHint, stats.skills, total, text),
     barChart(text.cities, text.citiesHint,
       stats.cities.map(([city, count]) => [city === "remote" ? text.remoteCity : city, count]), total, text),
+    ...(stats.fields?.length ? [barChart(text.fields, text.fieldsHint(Math.round(stats.field_accuracy * 100)),
+      stats.fields.map(([field, count]) => [text.fieldNames[field] ?? field, count]), total, text, "wide")] : []),
     barChart(text.levels, text.levelsHint,
       stats.levels.map(([level, count]) => [text.levelNames[level], count]), total, text, "wide"),
   );

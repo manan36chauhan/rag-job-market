@@ -81,6 +81,9 @@ class MarketStats(BaseModel):
     cities: list[tuple[str, int]]
     levels: list[tuple[str, int]]
     days: list[tuple[str, int]]
+    # Empty until the classifier is trained with: python -m app.fields
+    fields: list[tuple[str, int]] = []
+    field_accuracy: float | None = None
 
 
 @app.get("/market")

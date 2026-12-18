@@ -7,6 +7,7 @@ import json
 import re
 import sys
 import time
+import urllib.error
 import urllib.request
 from datetime import datetime, timezone
 from html import unescape
@@ -30,6 +31,15 @@ def fetch_page(page: int) -> list[dict]:
     request = urllib.request.Request(
         f"{API_URL}?page={page}", headers={"User-Agent": "job-ingest/1.0"}
     )
+    try:
+        with urllib.request.urlopen(request, timeout=60) as response:
+            return json.load(response)["data"]
+    except urllib.error.HTTPError as error:
+        # 429: too many requests in a short time. Wait once, then try again.
+        if error.code != 429:
+            raise
+    print("  The API asks to slow down. Waiting a minute.")
+    time.sleep(60)
     with urllib.request.urlopen(request, timeout=60) as response:
         return json.load(response)["data"]
 
@@ -124,6 +134,10 @@ def ingest(pages: int) -> None:
                     continue
                 if job_exists(conn, job["url"]):
                     known += 1
+                    # Ads stored before tags were saved get them now.
+                    conn.execute("UPDATE jobs SET tags = %s WHERE url = %s AND tags = '{}'",
+                                 (job["tags"], job["url"]))
+                    conn.commit()
                     continue
 
                 location = job["location"] or "Ort nicht angegeben"
@@ -136,6 +150,7 @@ def ingest(pages: int) -> None:
                     description=description,
                     published_at=datetime.fromtimestamp(job["created_at"], timezone.utc),
                     chunks=split_into_chunks(f"{job['title']} ({location})", description),
+                    tags=job["tags"],
                 )
                 # Saved ad by ad, so an interrupted run keeps its progress.
                 conn.commit()

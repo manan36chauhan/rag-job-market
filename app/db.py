@@ -26,6 +26,11 @@ CREATE TABLE IF NOT EXISTS jobs (
 )
 """
 
+# Added later: the categories the job board gives an ad, such as "Online
+# Marketing". app/fields.py learns the job fields from them. Existing
+# databases get the column with an empty list for each ad.
+ADD_TAGS = "ALTER TABLE jobs ADD COLUMN IF NOT EXISTS tags text[] NOT NULL DEFAULT '{}'"
+
 # Several rows per ad: one for each passage, with its embedding.
 # ON DELETE CASCADE removes the passages when their ad is deleted.
 # 384 must match the output size of the model in embeddings.py.
@@ -58,6 +63,7 @@ def connect() -> psycopg.Connection:
     conn = psycopg.connect(os.environ["DATABASE_URL"])
     conn.execute("CREATE EXTENSION IF NOT EXISTS vector")
     conn.execute(CREATE_JOBS)
+    conn.execute(ADD_TAGS)
     conn.execute(CREATE_CHUNKS)
     conn.commit()
     # Lets us pass numpy arrays as vectors. Needs the extension to exist.
@@ -80,17 +86,18 @@ def insert_job(
     description: str,
     published_at: datetime,
     chunks: list[str],
+    tags: list[str] = (),
 ) -> None:
     """Store one ad and its embedded passages. The caller commits."""
     # The %s placeholders keep the values separate from the SQL, which
     # prevents SQL injection.
     job_id = conn.execute(
         """
-        INSERT INTO jobs (url, title, company, location, description, published_at)
-        VALUES (%s, %s, %s, %s, %s, %s)
+        INSERT INTO jobs (url, title, company, location, description, published_at, tags)
+        VALUES (%s, %s, %s, %s, %s, %s, %s)
         RETURNING id
         """,
-        (url, title, company, location, description, published_at),
+        (url, title, company, location, description, published_at, list(tags)),
     ).fetchone()[0]
 
     with conn.cursor() as cursor:
