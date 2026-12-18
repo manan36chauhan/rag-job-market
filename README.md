@@ -291,6 +291,10 @@ All 20 recorded answers cite exactly the expected ads, in German and in English.
 
 Cities can be named in either language: a question about "Munich" finds ads in "München", and the other way round.
 
+A CV can also be uploaded as a PDF or photo in the demo. `docs/cv-reader.js` does the same steps as `app/cv_reader.py`, in the browser: pdf.js reads PDFs with text, and scans and photos are turned grey, enlarged and given more contrast on a canvas, then read with tesseract.js, the same Tesseract engine compiled for browsers (about 10 MB, loaded at the first upload). The file never leaves the computer. In my test, it read a photo with the same two mistakes as the Python version ("FastAPl", "Al Engineer").
+
+The section "Runs locally only" lists what needs a server, a graphics card or an email account, with an example of the daily digest. `app/export_demo.py` creates that example with the digest code, from the made-up ads.
+
 ```bash
 # Update the data of the demo, including new answers
 docker compose run --rm -v "${PWD}/docs:/code/docs" app python -m app.export_demo

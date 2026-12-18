@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="Demo: Fragen an deutsche Stellenanzeigen, semantische Suche und Lebenslauf-Abgleich im Browser">
-<title>RAG Job Market: Demo</title>
+<title>Grab It in Germany: Demo</title>
 <style>
   :root {
     color-scheme: light dark;
@@ -62,6 +62,15 @@
   .stacked label { flex-basis: 100%; font-weight: 600; }
   .stacked textarea { flex-basis: 100%; min-height: 11rem; resize: vertical; }
   .hint { margin: .75rem 0 0; color: var(--muted); font-size: .875rem; }
+  .upload { display: flex; flex-basis: 100%; flex-wrap: wrap; gap: .25rem .75rem; align-items: center; }
+  form .upload button {
+    padding: .4rem .9rem;
+    border: 1px solid var(--line);
+    background: none;
+    color: var(--text);
+    font-weight: 400;
+  }
+  .upload .hint { margin: 0; }
   input, textarea {
     flex: 1;
     min-width: 0;
@@ -119,6 +128,22 @@
   .more { margin-top: .75rem; }
   summary { cursor: pointer; color: var(--muted); }
 
+  .local { margin-top: 3.5rem; padding-top: .5rem; border-top: 1px solid var(--line); }
+  .local h2 { margin-top: 1rem; }
+  .local ul { margin: .75rem 0; padding-left: 1.2rem; }
+  .local li + li { margin-top: .4rem; }
+  .local pre {
+    margin: .75rem 0 0;
+    padding: 1rem 1.25rem;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--surface);
+    font: .825rem/1.5 ui-monospace, Consolas, monospace;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .local blockquote { margin: .5rem 0 0; color: var(--muted); font-size: .925rem; }
+
   footer { margin-top: 3rem; padding-bottom: 2rem; color: var(--muted); font-size: .875rem; }
   [hidden] { display: none; }
 </style>
@@ -133,7 +158,7 @@
   </div>
   <h1 data-text="title"></h1>
   <p class="intro"><span data-text="introStart"></span>
-    <a href="https://github.com/manan36chauhan/rag-job-market">RAG Job Market</a><span data-text="introEnd"></span></p>
+    <a href="https://github.com/manan36chauhan/rag-job-market" data-text="introLink"></a><span data-text="introEnd"></span></p>
   <p class="notice" data-text="notice"></p>
 
   <div class="modes" id="modes">
@@ -163,6 +188,11 @@
   <div id="match-mode" hidden>
     <form id="match-form" class="stacked">
       <label for="profile" data-text="profile"></label>
+      <div class="upload">
+        <button type="button" id="upload" data-text="upload"></button>
+        <input type="file" id="cv-file" accept=".pdf,image/*" hidden>
+        <span class="hint" data-text="uploadHint"></span>
+      </div>
       <textarea id="profile" minlength="30" maxlength="20000" required data-placeholder="profileExample"></textarea>
       <input id="city" data-label="city" data-placeholder="cityOptional" maxlength="100">
       <button data-text="match"></button>
@@ -179,12 +209,26 @@
     <p class="hint" id="result-hint"></p>
     <ul class="ads" id="ads"></ul>
   </section>
+
+  <section class="local" aria-labelledby="local-title">
+    <h2 id="local-title" data-text="localTitle"></h2>
+    <p data-text="localIntro"></p>
+    <ul id="local-features"></ul>
+    <details>
+      <summary data-text="digestExample"></summary>
+      <p class="hint" id="digest-intro"></p>
+      <blockquote id="digest-profile"></blockquote>
+      <pre id="digest"></pre>
+    </details>
+    <p><a href="https://github.com/manan36chauhan/rag-job-market#getting-started" data-text="localSetup"></a></p>
+  </section>
 </main>
 
 <footer data-text="footer"></footer>
 
 <script type="module">
-import { ads, answers, loadModel, matchJobs, profiles, recordedOn, searchAds } from "./search.js";
+import { ads, answers, exampleDigest, loadModel, matchJobs, profiles, recordedOn, searchAds } from "./search.js";
+import { CVReadError, readCv } from "./cv-reader.js";
 
 const $ = (id) => document.getElementById(id);
 
@@ -192,9 +236,10 @@ const $ = (id) => document.getElementById(id);
 
 const TEXT = {
   de: {
-    title: "Fragen an den Stellenmarkt",
-    introStart: "Demo meines Projekts",
-    introEnd: ". Stelle Fragen zu deutschen Stellenanzeigen, durchsuche sie oder gleiche sie mit einem Lebenslauf ab.",
+    title: "Grab It in Germany",
+    introStart: "Fragen an den deutschen Stellenmarkt: Stelle Fragen zu Stellenanzeigen, durchsuche sie oder gleiche sie mit einem Lebenslauf ab. Das ist eine Demo meines Projekts, der Code ist ",
+    introLink: "auf GitHub",
+    introEnd: ".",
     notice: "Alle Anzeigen und Firmen hier sind erfunden. Das vollständige Projekt durchsucht echte Anzeigen und läuft auf dem eigenen Rechner.",
     modeAsk: "Antworten ansehen",
     modeSearch: "Anzeigen suchen",
@@ -212,8 +257,32 @@ const TEXT = {
     cityOptional: "Wunschort (optional)",
     match: "Passende Stellen finden",
     insertExample: "Beispiel einfügen",
-    matchHint: "Der Text bleibt in deinem Browser und wird nirgendwohin gesendet. Beim ersten Mal lädt der Abgleich ein Modell (etwa 135 MB).",
-    footer: "Das Modell und die Bibliothek für Suche und Abgleich kommen von Hugging Face und jsDelivr. Dein Browser verbindet sich mit diesen Anbietern, sobald du eine Suche oder einen Abgleich startest.",
+    matchHint: "Datei und Text bleiben in deinem Browser und werden nirgendwohin gesendet. Beim ersten Mal lädt der Abgleich ein Modell (etwa 135 MB), das Lesen von PDFs, Fotos und Scans weitere etwa 10 MB.",
+    upload: "PDF oder Foto hochladen",
+    uploadHint: "oder den Text einfügen",
+    readingPdf: "Die Datei wird gelesen.",
+    ocrDownload: (percent) => `Die Texterkennung wird geladen: ${percent} %.`,
+    ocrRunning: (percent) => `Der Text wird erkannt: ${percent} %.`,
+    checkText: "Prüfe den erkannten Text und korrigiere Fehler, bevor du abgleichst.",
+    tooLarge: "Die Datei ist größer als 10 MB.",
+    pdfPassword: "Das PDF ist mit einem Passwort geschützt.",
+    tooManyPages: "Das PDF hat mehr als 5 Seiten.",
+    unreadable: "Diese Datei konnte nicht gelesen werden. Möglich sind PDFs und Fotos bis 10 MB.",
+    noText: "In der Datei wurde kein Text gefunden.",
+    footer: "Das Modell und die Bibliotheken für Suche, Abgleich und Texterkennung kommen von Hugging Face und jsDelivr. Dein Browser verbindet sich mit diesen Anbietern, sobald du eine Suche, einen Abgleich oder das Hochladen startest.",
+    localTitle: "Nur auf dem eigenen Rechner",
+    localIntro: "Diese Seite braucht keinen Server. Einige Teile des Projekts brauchen eine Datenbank, eine Grafikkarte oder ein E-Mail-Konto und laufen deshalb nur, wenn man das Projekt selbst startet:",
+    localFeatures: [
+      ["Antworten live", "Gemma 4 12B beantwortet jede Frage über Ollama auf der eigenen Grafikkarte. Hier sind die Antworten aufgezeichnet."],
+      ["Reranker", "Ein Cross-Encoder sortiert die 20 besten Treffer noch einmal. Hier fehlt er, weil er ein weiterer großer Download wäre."],
+      ["Agent mit Websuche", "Das Modell entscheidet selbst, ob es die Datenbank durchsucht, Anzeigen zählt oder im Web sucht."],
+      ["Bewerbungsentwürfe", "Für die passendsten Stellen schreibt das Modell Anschreiben, nur mit Angaben aus dem Lebenslauf."],
+      ["E-Mail mit Bestätigung", "Eine fertige Bewerbung wird erst gesendet, wenn man „ja“ eintippt."],
+      ["Täglicher Stellen-Digest", "Jeden Morgen: neue echte Anzeigen laden, mit dem Lebenslauf abgleichen, Entwürfe schreiben und die Übersicht an die eigene Adresse mailen. An Firmen geht nichts."],
+    ],
+    digestExample: "Beispiel: ein Stellen-Digest",
+    digestIntro: (count) => `Erstellt vom Code des Projekts, als wären alle ${count} erfundenen Anzeigen neu. Lebenslauf:`,
+    localSetup: "Anleitung zum Starten auf GitHub",
     readAd: "Anzeige lesen",
     cited: (count) => `Das Modell hat ${count} Anzeigen geprüft und diese genannt:`,
     noneCited: (count) => `Das Modell hat ${count} Anzeigen geprüft und keine genannt.`,
@@ -230,9 +299,10 @@ const TEXT = {
     locationFits: "Wunschort oder Homeoffice",
   },
   en: {
-    title: "Ask the Job Market",
-    introStart: "Demo of my project",
-    introEnd: ". Ask questions about German job ads, search them, or match them with a CV.",
+    title: "Grab It in Germany",
+    introStart: "Ask the German job market: ask questions about job ads, search them, or match them with a CV. This is a demo of my project; the code is ",
+    introLink: "on GitHub",
+    introEnd: ".",
     notice: "All ads and companies on this page are made up. Like real ads in Germany, they are in German. The full project searches real ads and runs on your own computer.",
     modeAsk: "See answers",
     modeSearch: "Search ads",
@@ -250,8 +320,32 @@ const TEXT = {
     cityOptional: "Preferred city (optional)",
     match: "Find matching jobs",
     insertExample: "Insert an example",
-    matchHint: "The text stays in your browser and is not sent anywhere. The first time, the matching loads a model (about 135 MB).",
-    footer: "The model and the library for search and matching come from Hugging Face and jsDelivr. Your browser connects to them as soon as you start a search or a match.",
+    matchHint: "The file and the text stay in your browser and are not sent anywhere. The first time, the matching loads a model (about 135 MB), and reading PDFs, photos and scans about 10 MB more.",
+    upload: "Upload a PDF or photo",
+    uploadHint: "or paste the text",
+    readingPdf: "Reading the file.",
+    ocrDownload: (percent) => `Loading the text recognition: ${percent}%.`,
+    ocrRunning: (percent) => `Recognising the text: ${percent}%.`,
+    checkText: "Check the text found and fix any mistakes before matching.",
+    tooLarge: "The file is larger than 10 MB.",
+    pdfPassword: "The PDF is password-protected.",
+    tooManyPages: "The PDF has more than 5 pages.",
+    unreadable: "This file couldn't be read. PDFs and photos up to 10 MB work.",
+    noText: "No text was found in the file.",
+    footer: "The model and the libraries for search, matching and text recognition come from Hugging Face and jsDelivr. Your browser connects to them as soon as you start a search, a match or an upload.",
+    localTitle: "Runs locally only",
+    localIntro: "This page needs no server. Some parts of the project need a database, a graphics card or an email account, so they only run when you start the project yourself:",
+    localFeatures: [
+      ["Live answers", "Gemma 4 12B answers each question through Ollama on your own graphics card. Here, the answers are recorded."],
+      ["Reranker", "A cross-encoder sorts the 20 best results again. It is left out here because it would be another large download."],
+      ["Agent with web search", "The model decides itself whether to search the database, count ads or search the web."],
+      ["Application drafts", "For the jobs that fit best, the model writes cover letters, using only facts from the CV."],
+      ["Email with confirmation", "A finished application is only sent after you type \u201cja\u201d."],
+      ["Daily job digest", "Every morning: load new real ads, match them to the CV, write drafts and email the summary to your own address. Nothing goes to companies."],
+    ],
+    digestExample: "Example: a daily job digest",
+    digestIntro: (count) => `Made by the project's code, as if all ${count} made-up ads were new. The digest is in German, like the ads. CV:`,
+    localSetup: "How to run it, on GitHub",
     readAd: "Read the ad",
     cited: (count) => `The model checked ${count} ads and cited these:`,
     noneCited: (count) => `The model checked ${count} ads and cited none.`,
@@ -285,6 +379,7 @@ function setLanguage(chosen) {
     button.setAttribute("aria-pressed", button.dataset.language === chosen);
   }
   showQuestions();
+  showLocal();
   // Results stay in the language they were made in, so they are removed.
   clearResult();
 }
@@ -361,6 +456,19 @@ function clearResult() {
   $("answer").hidden = true;
   $("status").textContent = "";
   $("status").className = "";
+}
+
+// ---------- Runs locally only ----------
+
+function showLocal() {
+  $("local-features").replaceChildren(...t("localFeatures").map(([name, text]) => {
+    const item = element("li");
+    item.append(element("strong", name), `: ${text}`);
+    return item;
+  }));
+  $("digest-intro").textContent = t("digestIntro")(ads.length);
+  $("digest-profile").textContent = `${exampleDigest.profile} (${exampleDigest.city})`;
+  $("digest").textContent = exampleDigest.text;
 }
 
 // ---------- Recorded answers ----------
@@ -442,6 +550,32 @@ $("match-form").addEventListener("submit", (event) => {
           locationFits && t("locationFits"),
         ])));
   });
+});
+
+// A CV as PDF or photo: read in the browser, then put into the text box, so
+// that mistakes of the text recognition can be fixed before matching.
+$("upload").addEventListener("click", () => $("cv-file").click());
+$("cv-file").addEventListener("change", async () => {
+  const file = $("cv-file").files[0];
+  if (!file) return;
+  clearResult();
+  const buttons = document.querySelectorAll("button");
+  buttons.forEach((button) => { button.disabled = true; });
+  $("status").textContent = t("readingPdf");
+  try {
+    $("profile").value = await readCv(file, (stage, share) => {
+      const percent = Math.round(share * 100);
+      $("status").textContent = t(stage === "download" ? "ocrDownload" : "ocrRunning")(percent);
+    });
+    $("status").textContent = t("checkText");
+  } catch (error) {
+    console.error(error);
+    $("status").className = "error";
+    $("status").textContent = error instanceof CVReadError ? t(error.message) : t("failed");
+  } finally {
+    buttons.forEach((button) => { button.disabled = false; });
+    $("cv-file").value = "";  // the same file can be chosen again
+  }
 });
 
 $("example-profile").addEventListener("click", () => {

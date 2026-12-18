@@ -10,8 +10,9 @@ import sys
 from datetime import date
 from pathlib import Path
 
-from app import hybrid, match
-from app.db import COUNTRIES, GERMAN_CITY_NAMES, REMOTE_LOCATIONS
+from app import digest, hybrid, match
+from app.apply import OUTPUT_FOLDER, file_name
+from app.db import COUNTRIES, GERMAN_CITY_NAMES, REMOTE_LOCATIONS, connect
 from app.embeddings import embed
 from app.evaluate import DATA, cited_numbers, load_ads, use_eval_database
 from app.ingest import MAX_TOKENS, split_into_chunks
@@ -80,6 +81,29 @@ def export_ads() -> list[dict]:
     return ads
 
 
+def example_digest(today: date) -> dict:
+    """The daily digest (app/digest.py) for one sample CV, as if all made-up ads were new.
+
+    The demo can't run the digest itself, so it shows this example. The drafts
+    are only named, because writing them needs the language model.
+    """
+    use_eval_database()
+    load_ads()
+    profile = DATA["profiles"][1]
+    with connect() as conn:
+        ids = [job_id for (job_id,) in conn.execute("SELECT id FROM jobs").fetchall()]
+        found = match.match_jobs(conn, profile["profile"], profile["city"], digest.MAX_LISTED, ids)
+    matches = [found_match for found_match in found if found_match.score >= digest.MIN_SCORE]
+    drafts = {found_match.url: OUTPUT_FOLDER / file_name(number, found_match, today)
+              for number, found_match in enumerate(matches[:digest.DRAFTS], 1)}
+    text = digest.format_digest(today, len(ids), matches, drafts, digest.MIN_SCORE)
+    # In the evaluation database, the url of an ad is its id, so there is no real link.
+    for found_match in matches:
+        text = text.replace(f"   {found_match.url}\n", "   (erfundene Anzeige, ohne Link)\n")
+    text = text.replace("Anzeigen von Arbeitnow: https://www.arbeitnow.com\n", "")
+    return {"profile": profile["profile"], "city": profile["city"], "text": text}
+
+
 def record_answers(language: str) -> list[dict]:
     """Ask the language model every evaluation question and keep its answers.
 
@@ -117,6 +141,7 @@ if __name__ == "__main__":
         "profiles": [{"profile": p["profile"], "city": p["city"]} for p in DATA["profiles"]],
         "recordedOn": recorded_on,
         "answers": answers,
+        "exampleDigest": example_digest(date.today()),
     }
     OUTPUT.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
     print(f"Saved {OUTPUT} ({OUTPUT.stat().st_size / 1000:.0f} kB)")
