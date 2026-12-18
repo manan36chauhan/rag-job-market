@@ -165,6 +165,7 @@
     <button type="button" data-mode="ask" aria-pressed="true" data-text="modeAsk"></button>
     <button type="button" data-mode="search" aria-pressed="false" data-text="modeSearch"></button>
     <button type="button" data-mode="match" aria-pressed="false" data-text="modeMatch"></button>
+    <button type="button" data-mode="market" aria-pressed="false" data-text="modeMarket"></button>
   </div>
 
   <div id="ask-mode">
@@ -201,6 +202,9 @@
     <p class="hint" data-text="matchHint"></p>
   </div>
 
+  <!-- Filled by dashboard.js, the same charts as on the project's web page -->
+  <div id="market-mode" hidden></div>
+
   <p id="status" role="status"></p>
 
   <section id="result" hidden>
@@ -227,8 +231,9 @@
 <footer data-text="footer"></footer>
 
 <script type="module">
-import { ads, answers, exampleDigest, loadModel, matchJobs, profiles, recordedOn, searchAds } from "./search.js";
+import { ads, answers, exampleDigest, loadModel, market, matchJobs, profiles, recordedOn, searchAds } from "./search.js";
 import { CVReadError, readCv } from "./cv-reader.js";
+import { renderDashboard } from "./dashboard.js";
 
 const $ = (id) => document.getElementById(id);
 
@@ -244,6 +249,7 @@ const TEXT = {
     modeAsk: "Antworten ansehen",
     modeSearch: "Anzeigen suchen",
     modeMatch: "Lebenslauf abgleichen",
+    modeMarket: "Marktüberblick",
     recorded: (date) => "Wähle eine Frage. Die Antworten hat Gemma 4 12B auf meinem Rechner geschrieben. "
       + `Sie sind vom ${date} aufgezeichnet und entstehen nicht live.`,
     locale: "de-DE",
@@ -307,6 +313,7 @@ const TEXT = {
     modeAsk: "See answers",
     modeSearch: "Search ads",
     modeMatch: "Match a CV",
+    modeMarket: "Market overview",
     recorded: (date) => "Choose a question. The answers were written by Gemma 4 12B on my computer. "
       + `They were recorded on ${date} and are not generated live.`,
     locale: "en-GB",
@@ -380,6 +387,7 @@ function setLanguage(chosen) {
   }
   showQuestions();
   showLocal();
+  if (!$("market-mode").hidden) renderDashboard($("market-mode"), market, language);
   // Results stay in the language they were made in, so they are removed.
   clearResult();
 }
@@ -587,8 +595,9 @@ $("modes").addEventListener("click", (event) => {
   const { mode } = event.target.dataset;
   if (!mode) return;
   for (const button of $("modes").children) button.setAttribute("aria-pressed", button === event.target);
-  for (const name of ["ask", "search", "match"]) $(`${name}-mode`).hidden = name !== mode;
+  for (const name of ["ask", "search", "match", "market"]) $(`${name}-mode`).hidden = name !== mode;
   clearResult();
+  if (mode === "market") renderDashboard($("market-mode"), market, language);
 });
 
 $("languages").addEventListener("click", (event) => {

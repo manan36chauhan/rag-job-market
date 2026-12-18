@@ -57,6 +57,8 @@ flowchart LR
 | `app/web_search.py` | Searches the web with the Tavily API, used as a tool by the agent |
 | `app/apply.py` | Writes a cover letter draft for each job that fits a CV |
 | `app/send_application.py` | Sends one finished application by email, only after confirmation |
+| `app/market.py` | Counts skills, places, career levels and new ads for the dashboard |
+| `app/static/dashboard.js` | Draws the dashboard; shared with the online demo |
 | `app/digest.py` | Daily digest: loads new ads, matches them to a CV, writes drafts and emails you a summary |
 | `app/main.py` | Serves the web page and the API with FastAPI |
 | `app/static/index.html` | Web page in plain HTML, CSS and JavaScript |
@@ -202,6 +204,14 @@ On Linux or macOS, a cron line does the same: `0 8 * * * cd /path/to/rag-job-mar
 
 With the sample CV, the first run on real ads took 32 seconds, including one draft, and listed 10 of 203 new ads. The second run right after it found no new ads and said so.
 
+### Job market dashboard
+
+The tab "Marktüberblick" / "Market overview" shows what the stored ads ask for: the most named skills, the cities, the career levels, how many ads mention home office, and how many new ads were published per day. `app/market.py` counts, the API returns the numbers at `/market`, and `app/static/dashboard.js` draws them. The charts are plain HTML tables with bars drawn on top, so every value can be read with a screen reader or the keyboard, and each bar has a tooltip. The online demo shows the same charts for the made-up ads.
+
+With the 203 real ads on 18 December 2026: SAP was the most named skill (18 ads), then Excel and Python (13 each). Berlin had the most ads (31), followed by Zürich (20), because Arbeitnow also lists German-language ads from Switzerland. 58% of the ads mention home office, and 15% are for students or beginners.
+
+Two of the numbers are estimates from words. At first, home office counted every "remote" and "hybrid", which also matched "Remote Monitoring" and "hybride IT-Infrastruktur". These terms are now excluded. A sentence such as "not for you if you want to work remotely" still counts. The career level comes from the job title, and half of the titles don't name one. The chart of new ads per day only becomes useful over time: so far the ads cover three days.
+
 ## Design decisions
 
 - **Search in chunks, answer from ads.** The embedding model reads only 128 tokens, far less than a typical ad. Each ad is therefore split into chunks that fit, and every chunk starts with the job title and location. The search compares chunks, but the language model receives the ad itself (up to 6,000 characters).
@@ -308,7 +318,7 @@ docker compose run --rm -p 127.0.0.1:8080:8080 -v "${PWD}/docs:/code/docs" app p
 
 ## Tests
 
-The tests cover HTML cleaning, language detection, chunking, city detection, reading CVs from PDFs and images, the keyword search, CV matching, the agent loop, web search, application drafts, email sending, the daily digest, the API and whether the data of the online demo is up to date. They need neither the language model nor a database, and use fake versions of Tavily and the email server. GitHub runs them on every push to `main`, together with the evaluation.
+The tests cover HTML cleaning, language detection, chunking, city detection, reading CVs from PDFs and images, the keyword search, CV matching, the agent loop, web search, application drafts, email sending, the daily digest, the dashboard numbers, the API and whether the data of the online demo is up to date. They need neither the language model nor a database, and use fake versions of Tavily and the email server. GitHub runs them on every push to `main`, together with the evaluation.
 
 ```bash
 docker compose run --rm tests

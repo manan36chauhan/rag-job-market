@@ -77,3 +77,39 @@ def test_unreadable_cv_upload_is_rejected():
     response = client.post("/cv-text", files={"file": ("cv.png", b"kein Bild", "image/png")})
     assert response.status_code == 422
     assert "neither a PDF nor an image" in response.text
+
+
+class NoDatabase:
+    """Stands in for connect(): the numbers are replaced, so nothing is queried."""
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *details):
+        return False
+
+
+def test_market_returns_the_numbers(monkeypatch):
+    numbers = {"ads": 2, "companies": 1, "remote": 1, "skills": [["Python", 2]],
+               "cities": [["Berlin", 2]], "levels": [["student", 0], ["junior", 1], ["none", 1], ["senior", 0]],
+               "days": [["2026-12-18", 2]]}
+    monkeypatch.setattr(app.main, "connect", NoDatabase)
+    monkeypatch.setattr(app.main, "stored_market_stats", lambda conn: numbers)
+    response = client.get("/market")
+    assert response.status_code == 200 and response.json() == numbers
+
+
+def test_market_without_database_says_so(monkeypatch):
+    def fail():
+        raise app.main.psycopg.OperationalError("connection refused")
+
+    monkeypatch.setattr(app.main, "connect", fail)
+    response = client.get("/market")
+    assert response.status_code == 503 and "connection" not in response.text
+
+
+def test_dashboard_script_is_served():
+    response = client.get("/dashboard.js")
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("text/javascript")
+    assert "export function renderDashboard" in response.text

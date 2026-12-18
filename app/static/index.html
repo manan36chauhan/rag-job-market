@@ -153,6 +153,7 @@
   <div class="modes" id="modes">
     <button type="button" data-mode="ask" aria-pressed="true" data-text="modeAsk"></button>
     <button type="button" data-mode="match" aria-pressed="false" data-text="modeMatch"></button>
+    <button type="button" data-mode="market" aria-pressed="false" data-text="modeMarket"></button>
   </div>
 
   <div id="ask-mode">
@@ -178,6 +179,9 @@
     </form>
     <p class="hint" data-text="privacy"></p>
   </div>
+
+  <!-- Filled by dashboard.js with the numbers from /market -->
+  <div id="market-mode" hidden></div>
 
   <p id="status" role="status"></p>
 
@@ -217,6 +221,8 @@ const TEXT = {
     intro: "Fragen an den deutschen Stellenmarkt: Stelle eine Frage zu den gespeicherten Stellenanzeigen, oder finde Stellen, die zu deinem Lebenslauf passen.",
     modeAsk: "Frage stellen",
     modeMatch: "Lebenslauf abgleichen",
+    modeMarket: "Marktüberblick",
+    marketProgress: "Die Anzeigen werden gezählt.",
     question: "Deine Frage",
     questionExample: "Zum Beispiel: Welche Stellen gibt es im Marketing?",
     ask: "Fragen",
@@ -257,6 +263,8 @@ const TEXT = {
     intro: "Ask the German job market: ask a question about the stored job ads, or find jobs that fit your CV. Most ads are in German, the answers are in English.",
     modeAsk: "Ask a question",
     modeMatch: "Match a CV",
+    modeMarket: "Market overview",
+    marketProgress: "Counting the ads.",
     question: "Your question",
     questionExample: "For example: Which jobs are there in marketing?",
     ask: "Ask",
@@ -294,6 +302,33 @@ const TEXT = {
   },
 };
 
+// ---------- Market overview ----------
+
+let marketStats = null;  // the numbers last loaded, drawn again after a language change
+
+async function drawMarket() {
+  // The chart code is shared with the online demo, so it is a separate file.
+  const { renderDashboard } = await import("/dashboard.js");
+  renderDashboard($("market-mode"), marketStats, language);
+}
+
+// Loaded each time the tab opens, so that newly loaded ads are counted.
+async function showMarket() {
+  $("status").className = "";
+  $("status").textContent = t("marketProgress");
+  try {
+    const response = await fetch("/market");
+    if (!response.ok) throw new Error(response.status);
+    marketStats = await response.json();
+    await drawMarket();
+    $("status").textContent = "";
+  } catch (error) {
+    console.error(error);
+    $("status").className = "error";
+    $("status").textContent = t("noResponse");
+  }
+}
+
 // The saved choice, otherwise the browser's language.
 let language = localStorage.getItem("language")
   ?? (navigator.language.startsWith("de") ? "de" : "en");
@@ -315,6 +350,7 @@ function setLanguage(chosen) {
     button.type = "button";
     return button;
   }));
+  if (marketStats && !$("market-mode").hidden) drawMarket();
   // Results stay in the language they were made in, so they are removed.
   clearResults();
 }
@@ -495,7 +531,9 @@ $("modes").addEventListener("click", (event) => {
   for (const button of $("modes").children) button.setAttribute("aria-pressed", button === event.target);
   $("ask-mode").hidden = mode !== "ask";
   $("match-mode").hidden = mode !== "match";
+  $("market-mode").hidden = mode !== "market";
   clearResults();
+  if (mode === "market") showMarket();
 });
 $("match-form").addEventListener("submit", (event) => {
   event.preventDefault();

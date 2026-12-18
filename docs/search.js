@@ -7,9 +7,9 @@ const LIBRARY = "https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2";
 const MODEL = "Xenova/paraphrase-multilingual-MiniLM-L12-v2";
 const MODEL_REVISION = "2c4055b12046f11709e9df2c122e59ffbdc2f900";
 
-const { settings, ads, profiles, recordedOn, answers, exampleDigest } =
+const { settings, ads, profiles, recordedOn, answers, exampleDigest, market } =
   await (await fetch(new URL("demo-data.json", import.meta.url))).json();
-export { ads, profiles, recordedOn, answers, exampleDigest };
+export { ads, profiles, recordedOn, answers, exampleDigest, market };
 
 // ---------- Embedding model ----------
 

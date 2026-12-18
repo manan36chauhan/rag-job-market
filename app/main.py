@@ -11,10 +11,12 @@ from pydantic import BaseModel, StringConstraints
 
 from app.cv_reader import MAX_BYTES, CVReadError, read_cv
 from app.db import connect
+from app.market import stored_market_stats
 from app.match import match_jobs
 from app.rag import answer
 
-INDEX_PAGE = Path(__file__).parent / "static" / "index.html"
+STATIC = Path(__file__).parent / "static"
+INDEX_PAGE = STATIC / "index.html"
 
 logger = logging.getLogger("uvicorn.error")
 
@@ -61,6 +63,35 @@ class AskResponse(BaseModel):
 def index() -> FileResponse:
     """Show the web page."""
     return FileResponse(INDEX_PAGE)
+
+
+@app.get("/dashboard.js", include_in_schema=False)
+def dashboard_script() -> FileResponse:
+    """The charts of the dashboard, shared with the online demo."""
+    return FileResponse(STATIC / "dashboard.js", media_type="text/javascript")
+
+
+class MarketStats(BaseModel):
+    """Numbers about the stored ads. Lists are [name, number of ads], largest first."""
+
+    ads: int
+    companies: int
+    remote: int
+    skills: list[tuple[str, int]]
+    cities: list[tuple[str, int]]
+    levels: list[tuple[str, int]]
+    days: list[tuple[str, int]]
+
+
+@app.get("/market")
+def market() -> MarketStats:
+    """Which skills, places and career levels the stored ads ask for."""
+    try:
+        with connect() as conn:
+            return MarketStats(**stored_market_stats(conn))
+    except psycopg.OperationalError as error:
+        logger.exception("Could not count the ads")
+        raise HTTPException(503, "The database is not available.") from error
 
 
 class MatchRequest(BaseModel):

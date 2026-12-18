@@ -3,7 +3,8 @@
 import json
 
 from app.evaluate import DATA
-from app.export_demo import OUTPUT, QUESTIONS_EN, export_settings
+from app.export_demo import DASHBOARD, DASHBOARD_COPY, OUTPUT, QUESTIONS_EN, export_settings
+from app.market import market_stats
 from app.rag import NO_ANSWERS
 
 # If one of these tests fails, run: python -m app.export_demo (see the README)
@@ -25,3 +26,12 @@ def test_every_question_has_an_answer_in_both_languages():
     assert [a["question"] for a in DEMO["answers"]["en"]] == [QUESTIONS_EN[q] for q in questions]
     for language in ("de", "en"):
         assert all(a["answer"] not in NO_ANSWERS.values() for a in DEMO["answers"][language])
+
+
+def test_market_numbers_are_up_to_date():
+    # json turns the [name, count] pairs into lists, as the web page receives them.
+    assert DEMO["market"] == json.loads(json.dumps(market_stats(DATA["ads"])))
+
+
+def test_demo_uses_the_same_charts_as_the_web_page():
+    assert DASHBOARD_COPY.read_text("utf-8") == DASHBOARD.read_text("utf-8")

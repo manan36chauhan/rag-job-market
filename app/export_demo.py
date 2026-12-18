@@ -15,10 +15,14 @@ from app.apply import OUTPUT_FOLDER, file_name
 from app.db import COUNTRIES, GERMAN_CITY_NAMES, REMOTE_LOCATIONS, connect
 from app.embeddings import embed
 from app.evaluate import DATA, cited_numbers, load_ads, use_eval_database
+from app.market import market_stats
 from app.ingest import MAX_TOKENS, split_into_chunks
 from app.rag import NO_ANSWERS, answer
 
 OUTPUT = Path("docs/demo-data.json")
+# The charts of the dashboard, shared by the web page and the demo.
+DASHBOARD = Path("app/static/dashboard.js")
+DASHBOARD_COPY = Path("docs/dashboard.js")
 
 # The evaluation questions in English, for the English version of the demo.
 QUESTIONS_EN = {
@@ -142,6 +146,9 @@ if __name__ == "__main__":
         "recordedOn": recorded_on,
         "answers": answers,
         "exampleDigest": example_digest(date.today()),
+        # The made-up ads have no dates, so the demo has no chart of new ads per day.
+        "market": market_stats(DATA["ads"]),
     }
+    DASHBOARD_COPY.write_text(DASHBOARD.read_text("utf-8"), encoding="utf-8")
     OUTPUT.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
     print(f"Saved {OUTPUT} ({OUTPUT.stat().st_size / 1000:.0f} kB)")
