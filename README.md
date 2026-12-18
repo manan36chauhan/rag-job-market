@@ -35,7 +35,7 @@ flowchart LR
     D --> E[(Postgres<br>+ pgvector)]
     subgraph Question
         F[Question] --> G[Embed question,<br>detect city]
-        G --> H[Find 10 best ads]
+        G --> H[Find 10 best ads:<br>meaning + keywords]
         H --> I[Gemma 4 12B<br>via Ollama]
         I --> J[Answer + links]
     end
@@ -46,7 +46,8 @@ flowchart LR
 |---|---|
 | `app/embeddings.py` | Turns text into 384-dimensional vectors with `paraphrase-multilingual-MiniLM-L12-v2` |
 | `app/ingest.py` | Downloads the ads, removes the HTML, filters by language and splits the ads into chunks |
-| `app/db.py` | Database tables, similarity search and city filter |
+| `app/db.py` | Database tables, search and city filter |
+| `app/hybrid.py` | Keyword search (BM25) and merging it with the vector search |
 | `app/rag.py` | Builds the prompt and asks the language model |
 | `app/agent.py` | Alternative to `rag.py`: the model chooses which tools to use |
 | `app/match.py` | Ranks the jobs for a CV and explains each score |
@@ -151,6 +152,7 @@ It refuses letters that still contain placeholders, more than one address and fi
 - **"Nothing found" is a valid answer.** A similarity search always returns something, even for a question about jobs that aren't in the data. The prompt tells the model to say so when no ad fits.
 - **A person approves every application.** Nothing is applied for automatically: the model only writes drafts, and each email needs a confirmation. A language model can get facts wrong, and an application is sent under your name.
 - **Postgres instead of a separate vector database.** Ads, chunks and vectors stay in one place, and the city filter is plain SQL.
+- **BM25 in Python, not in the database.** Postgres full-text search has no BM25 ranking, and an extension for it would need a different database image. With a few thousand ads, scoring them in Python is fast, and the same code is easy to copy to the browser demo.
 
 ## What went wrong, and how I fixed it
 
@@ -172,15 +174,20 @@ With the final settings, four out of four test runs with different random seeds 
 
 | Measurement | Result |
 |---|---|
-| Expected ads in the top 5 search results | 24 of 27 (89%) |
-| Expected ads in the top 10 search results | 27 of 27 (100%) |
-| Questions where the answer cites exactly the expected ads | 20 of 20 in three runs, 19 of 20 in a fourth |
+| Expected ads in the top 3 search results | 23 of 27 (85%), vector search alone: 20 |
+| Expected ads in the top 5 search results | 25 of 27 (93%), vector search alone: 24 |
+| Expected ads in the top 10 search results | 27 of 27 (100%), as before |
+| Questions where the answer cites exactly the expected ads | 20 of 20 with hybrid search. Before, with vector search alone: 20 of 20 in three runs, 19 of 20 in a fourth |
 | The same with reasoning off and temperature 0 | 18 of 20, in one run |
-| The same questions answered by the agent | 18 of 20, in both of two runs |
+| The same questions answered by the agent | 18 of 20, in both of two runs (vector search alone) |
 | CV profiles where the best job is ranked first | 10 of 10 |
 | The same with the TF-IDF method from my earlier project | 6 of 10 |
 
 In the fourth run, the model used up its token limit while reasoning about one question and gave no answer. Asking again worked.
+
+**Hybrid search.** The vector search compares meanings, so it can miss a rare exact word. For "Bei welcher Stelle arbeite ich mit Kubernetes?", the ad that names Kubernetes ranked only 7th. The search now also ranks the ads by keywords with BM25, which I wrote myself in `app/hybrid.py`, and merges both lists with reciprocal rank fusion. That ad is now 2nd, and the "Quereinsteiger" ad moved from 9th to 2nd. My first version merged the complete lists. Then an ad that contains none of the question's words fell from 2nd to 22nd, because ads that were average in both lists collected points twice. Merging only the top 10 of each list fixed that. The test has only 27 expected ads, so this shows a direction, not a precise gain.
+
+The effect is larger on the real ads. Three of the 110 ads mention Kubernetes. For "Stelle mit Kubernetes", the vector search alone ranked them 90th, 96th and 98th, so the model never saw them. With hybrid search, they are 2nd, 4th and 6th. The first result is still an unrelated sales job that the vector search ranks highest.
 
 The run without reasoning shows that the test can detect a weaker setup. One of its two failures was the same home office question that had failed with the real ads.
 
@@ -220,7 +227,7 @@ docker compose run --rm -p 127.0.0.1:8080:8080 -v "${PWD}/docs:/code/docs" app p
 
 ## Tests
 
-The tests cover HTML cleaning, language detection, chunking, city detection, CV matching, the agent loop, web search, application drafts, email sending, the API and whether the data of the online demo is up to date. They need neither the language model nor a database, and use fake versions of Tavily and the email server, and GitHub runs them on every push to `main`.
+The tests cover HTML cleaning, language detection, chunking, city detection, the keyword search, CV matching, the agent loop, web search, application drafts, email sending, the API and whether the data of the online demo is up to date. They need neither the language model nor a database, and use fake versions of Tavily and the email server, and GitHub runs them on every push to `main`.
 
 ```bash
 docker compose run --rm tests

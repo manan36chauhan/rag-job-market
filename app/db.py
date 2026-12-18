@@ -1,4 +1,4 @@
-"""Store job ads in Postgres and find the ones most similar to a question."""
+"""Store job ads in Postgres and find the ones that fit a question best."""
 
 import os
 import re
@@ -10,6 +10,7 @@ import psycopg
 from pgvector.psycopg import register_vector
 
 from app.embeddings import embed
+from app.hybrid import bm25_ranking, fuse_rankings, keyword_text
 
 # One row per ad. The url is unique, so the same ad can't be stored twice.
 CREATE_JOBS = """
@@ -137,11 +138,12 @@ def search_jobs(
     limit: int = 5,
     locations: list[str] | None = None,
 ) -> list[tuple]:
-    """Return the ads whose best passage is most similar to the question.
+    """Return the ads that fit the question best, by meaning and by keywords.
 
     Only ads with one of the given locations are searched. Without locations, a
     city named in the question is used, plus remote ads. Each row is
-    (title, company, location, url, description, similarity).
+    (title, company, location, url, description, similarity), where similarity
+    comes from the vector search alone.
     """
     vector = embed([question])[0]
     if locations is None and (in_city := find_locations(conn, question)):
@@ -151,8 +153,10 @@ def search_jobs(
     # DISTINCT ON keeps only the closest passage per company and title, so a
     # job posted for several cities appears once. title_key ignores emojis and
     # punctuation, which can differ between copies. The outer query then sorts
-    # the ads by that distance.
-    return conn.execute(
+    # the ads by that distance. All ads are loaded, because the keyword search
+    # below needs them. That is fast for thousands of ads; for millions, the
+    # keyword search would need an index in the database.
+    ads = conn.execute(
         """
         SELECT title, company, location, url, description, 1 - distance AS similarity
         FROM (
@@ -166,10 +170,12 @@ def search_jobs(
             ORDER BY company, title_key, distance
         ) AS best_passages
         ORDER BY distance
-        LIMIT %(limit)s
         """,
-        {"vector": vector, "locations": locations, "limit": limit},
+        {"vector": vector, "locations": locations},
     ).fetchall()
+    by_url = {ad[3]: ad for ad in ads}
+    keyword = bm25_ranking({url: keyword_text(ad[0], ad[4]) for url, ad in by_url.items()}, question)
+    return [by_url[url] for url in fuse_rankings(list(by_url), keyword)[:limit]]
 
 
 # Searches the stored ads: python -m app.db "your question"

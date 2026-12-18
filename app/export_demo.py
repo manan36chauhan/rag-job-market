@@ -10,7 +10,7 @@ import sys
 from datetime import date
 from pathlib import Path
 
-from app import match
+from app import hybrid, match
 from app.db import COUNTRIES, GERMAN_CITY_NAMES, REMOTE_LOCATIONS
 from app.embeddings import embed
 from app.evaluate import DATA, load_ads, use_eval_database
@@ -32,6 +32,9 @@ def export_settings() -> dict:
         "cityNames": GERMAN_CITY_NAMES,
         "countries": sorted(COUNTRIES),
         "remoteLocations": REMOTE_LOCATIONS,
+        "bm25": {"k1": hybrid.K1, "b": hybrid.B},
+        "rrfK": hybrid.RRF_K,
+        "fusionDepth": hybrid.FUSION_DEPTH,
     }
 
 

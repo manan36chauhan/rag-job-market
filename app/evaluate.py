@@ -61,7 +61,7 @@ def load_ads() -> None:
 
 def evaluate_search() -> None:
     """Check how many of the expected ads are among the search results."""
-    found_5 = found_10 = total = 0
+    found_3 = found_5 = found_10 = total = 0
     print("SEARCH")
     with connect() as conn:
         for case in DATA["questions"]:
@@ -70,10 +70,12 @@ def evaluate_search() -> None:
                 continue  # the search always returns something
             ids = [job[3] for job in search_jobs(conn, case["question"], 10)]
             total += len(expected)
+            found_3 += len(expected & set(ids[:3]))
             found_5 += len(expected & set(ids[:5]))
             found_10 += len(expected & set(ids))
             if missing := expected - set(ids):
                 print(f"  Not in the top 10: {sorted(missing)} | {case['question']}")
+    print(f"  Expected ads in the top 3:  {found_3}/{total} ({found_3 / total:.0%})")
     print(f"  Expected ads in the top 5:  {found_5}/{total} ({found_5 / total:.0%})")
     print(f"  Expected ads in the top 10: {found_10}/{total} ({found_10 / total:.0%})")
 
