@@ -13,11 +13,42 @@ from pathlib import Path
 from app import hybrid, match
 from app.db import COUNTRIES, GERMAN_CITY_NAMES, REMOTE_LOCATIONS
 from app.embeddings import embed
-from app.evaluate import DATA, load_ads, use_eval_database
+from app.evaluate import DATA, cited_numbers, load_ads, use_eval_database
 from app.ingest import MAX_TOKENS, split_into_chunks
-from app.rag import NO_ANSWER, answer
+from app.rag import NO_ANSWERS, answer
 
 OUTPUT = Path("docs/demo-data.json")
+
+# The evaluation questions in English, for the English version of the demo.
+QUESTIONS_EN = {
+    "Welche Stellen verlangen Python-Kenntnisse?": "Which jobs require Python skills?",
+    "Gibt es Jobs mit Homeoffice in Berlin?": "Are there jobs with home office in Berlin?",
+    "Welche Stellen gibt es für Pflegekräfte?": "Which jobs are there for nurses?",
+    "Gibt es Ausbildungsplätze?": "Are there apprenticeships?",
+    "Welche Jobs im Gesundheitswesen gibt es in Köln?": "Which healthcare jobs are there in Cologne?",
+    "Gibt es IT-Stellen in München?": "Are there IT jobs in Munich?",
+    "Welche Stelle in der Softwareentwicklung eignet sich für Berufseinsteiger mit "
+    "abgeschlossenem Studium?":
+        "Which software development job suits a graduate at the start of their career?",
+    "Bei welcher Stelle arbeite ich mit Kubernetes?": "In which job would I work with Kubernetes?",
+    "Ich habe einen Lkw-Führerschein. Welche Stelle passt zu mir?":
+        "I have a truck driving licence. Which job suits me?",
+    "Ich habe keine Berufsausbildung. Wo kann ich als Quereinsteiger arbeiten?":
+        "I have no vocational training. Where can I work as a career changer?",
+    "Gibt es Minijobs?": "Are there mini-jobs?",
+    "Welche Stellen gibt es im Marketing?": "Which jobs are there in marketing?",
+    "Welche Stellen gibt es in der Buchhaltung oder im Steuerwesen?":
+        "Which jobs are there in accounting or tax?",
+    "Gibt es handwerkliche Jobs mit Firmenwagen?": "Are there trade jobs with a company car?",
+    "Ich möchte mit Kindern oder Jugendlichen arbeiten. Was passt?":
+        "I would like to work with children or young people. What fits?",
+    "Welche Stellen gibt es in Nürnberg?": "Which jobs are there in Nuremberg?",
+    "Gibt es Stellen als Pilot?": "Are there jobs as a pilot?",
+    "Gibt es Stellen für Softwareentwickler in Dresden?":
+        "Are there jobs for software developers in Dresden?",
+    "Gibt es Stellen als Rechtsanwalt?": "Are there jobs as a lawyer?",
+    "Gibt es Stellen für Tierärzte?": "Are there jobs for vets?",
+}
 
 
 def export_settings() -> dict:
@@ -49,22 +80,26 @@ def export_ads() -> list[dict]:
     return ads
 
 
-def record_answers() -> list[dict]:
-    """Ask the language model every evaluation question and keep its answers."""
+def record_answers(language: str) -> list[dict]:
+    """Ask the language model every evaluation question and keep its answers.
+
+    Prints for each question whether the answer cites exactly the expected ads.
+    """
     use_eval_database()
     load_ads()
     recorded = []
     for case in DATA["questions"]:
-        text, jobs = answer(case["question"])
-        if text == NO_ANSWER:
+        question = case["question"] if language == "de" else QUESTIONS_EN[case["question"]]
+        text, jobs = answer(question, language)
+        if text in NO_ANSWERS.values():
             # The web page asks visitors to try again in this case.
             print("  No answer, asking once more:")
-            text, jobs = answer(case["question"])
+            text, jobs = answer(question, language)
         # In the evaluation database, the url of an ad is its id.
-        recorded.append(
-            {"question": case["question"], "answer": text, "ads": [job[3] for job in jobs]}
-        )
-        print(f"  {case['question']}", flush=True)
+        ids = [job[3] for job in jobs]
+        recorded.append({"question": question, "answer": text, "ads": ids})
+        cited = {ids[number - 1] for number in cited_numbers(text) if number <= len(ids)}
+        print(f"  {'ok  ' if cited == set(case['expected']) else 'FAIL'} {question}", flush=True)
     return recorded
 
 
@@ -74,7 +109,8 @@ if __name__ == "__main__":
         old = json.loads(OUTPUT.read_text(encoding="utf-8"))
         recorded_on, answers = old["recordedOn"], old["answers"]
     else:
-        recorded_on, answers = date.today().isoformat(), record_answers()
+        recorded_on = date.today().isoformat()
+        answers = {language: record_answers(language) for language in ("de", "en")}
     data = {
         "settings": export_settings(),
         "ads": export_ads(),

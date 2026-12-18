@@ -3,8 +3,8 @@
 import json
 
 from app.evaluate import DATA
-from app.export_demo import OUTPUT, export_settings
-from app.rag import NO_ANSWER
+from app.export_demo import OUTPUT, QUESTIONS_EN, export_settings
+from app.rag import NO_ANSWERS
 
 # If one of these tests fails, run: python -m app.export_demo (see the README)
 DEMO = json.loads(OUTPUT.read_text(encoding="utf-8"))
@@ -19,6 +19,9 @@ def test_ads_are_up_to_date():
     assert ads == DATA["ads"]
 
 
-def test_every_question_has_an_answer():
-    assert [a["question"] for a in DEMO["answers"]] == [q["question"] for q in DATA["questions"]]
-    assert all(a["answer"] != NO_ANSWER for a in DEMO["answers"])
+def test_every_question_has_an_answer_in_both_languages():
+    questions = [q["question"] for q in DATA["questions"]]
+    assert [a["question"] for a in DEMO["answers"]["de"]] == questions
+    assert [a["question"] for a in DEMO["answers"]["en"]] == [QUESTIONS_EN[q] for q in questions]
+    for language in ("de", "en"):
+        assert all(a["answer"] not in NO_ANSWERS.values() for a in DEMO["answers"][language])

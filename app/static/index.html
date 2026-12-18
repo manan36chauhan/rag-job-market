@@ -24,7 +24,16 @@
     font: 1rem/1.55 "Segoe UI", system-ui, sans-serif;
   }
   main, footer { max-width: 46rem; margin: 0 auto; padding: 0 1rem; }
-  main { padding-top: 3rem; }
+  main { padding-top: 1rem; }
+  .languages { display: flex; justify-content: flex-end; gap: .25rem; margin-bottom: 1.25rem; }
+  .languages button {
+    padding: .2rem .6rem;
+    border: 1px solid var(--line);
+    background: none;
+    color: var(--muted);
+    font-size: .875rem;
+  }
+  .languages button[aria-pressed="true"] { border-color: var(--accent); color: var(--text); font-weight: 600; }
   h1 { margin: 0 0 .25rem; font-size: 1.75rem; line-height: 1.2; text-wrap: balance; }
   h2 { margin: 2rem 0 .75rem; font-size: 1.05rem; }
   .intro { margin: 0 0 1.5rem; color: var(--muted); }
@@ -112,45 +121,46 @@
 </head>
 <body>
 <main>
-  <h1>Fragen an den Stellenmarkt</h1>
-  <p class="intro">Stelle eine Frage zu den gespeicherten Stellenanzeigen, oder finde Stellen, die zu deinem Lebenslauf passen.</p>
+  <!-- The page's text is in TEXT below. data-text and the other data- attributes
+       name the entry that fills each element. -->
+  <div class="languages" id="languages">
+    <button type="button" data-language="de" lang="de">Deutsch</button>
+    <button type="button" data-language="en" lang="en">English</button>
+  </div>
+  <h1 data-text="title"></h1>
+  <p class="intro" data-text="intro"></p>
 
   <div class="modes" id="modes">
-    <button type="button" data-mode="ask" aria-pressed="true">Frage stellen</button>
-    <button type="button" data-mode="match" aria-pressed="false">Lebenslauf abgleichen</button>
+    <button type="button" data-mode="ask" aria-pressed="true" data-text="modeAsk"></button>
+    <button type="button" data-mode="match" aria-pressed="false" data-text="modeMatch"></button>
   </div>
 
   <div id="ask-mode">
   <form id="form">
-    <input id="question" aria-label="Deine Frage" placeholder="Zum Beispiel: Welche Stellen gibt es im Marketing?"
+    <input id="question" data-label="question" data-placeholder="questionExample"
            minlength="3" maxlength="500" required autocomplete="off">
-    <button>Fragen</button>
+    <button data-text="ask"></button>
   </form>
-  <div class="examples" id="examples">
-    <button type="button">Gibt es Jobs mit Homeoffice in Berlin?</button>
-    <button type="button">Gibt es Ausbildungsplätze?</button>
-    <button type="button">Welche Stellen gibt es im Marketing?</button>
-  </div>
+  <div class="examples" id="examples"></div>
   </div>
 
   <div id="match-mode" hidden>
     <form id="match-form">
-      <label for="profile">Lebenslauf als Text</label>
-      <textarea id="profile" minlength="30" maxlength="20000" required
-                placeholder="Ausbildung, Berufserfahrung, Kenntnisse und was du suchst"></textarea>
-      <input id="city" aria-label="Wunschort" placeholder="Wunschort (optional)" maxlength="100">
-      <button>Passende Stellen finden</button>
+      <label for="profile" data-text="profile"></label>
+      <textarea id="profile" minlength="30" maxlength="20000" required data-placeholder="profileExample"></textarea>
+      <input id="city" data-label="city" data-placeholder="cityOptional" maxlength="100">
+      <button data-text="match"></button>
     </form>
-    <p class="hint">Der Text wird nur für diesen Abgleich verwendet und nicht gespeichert.</p>
+    <p class="hint" data-text="privacy"></p>
   </div>
 
   <p id="status" role="status"></p>
 
   <section id="result" hidden>
-    <h2>Antwort</h2>
+    <h2 data-text="answer"></h2>
     <div id="answer"></div>
     <div id="cited-section">
-      <h2>Genannte Anzeigen</h2>
+      <h2 data-text="cited"></h2>
       <ul class="ads" id="cited"></ul>
     </div>
     <details id="other-section">
@@ -160,19 +170,117 @@
   </section>
 
   <section id="match-result" hidden>
-    <h2>Passende Stellen</h2>
-    <p class="hint" id="match-hint">Punkte von 0 bis 100 aus Textähnlichkeit, gemeinsamen Kenntnissen und Ort. Über deine Chancen auf die Stelle sagen sie nichts aus.</p>
+    <h2 data-text="matches"></h2>
+    <p class="hint" id="match-hint" data-text="scoreHint"></p>
     <ul class="ads" id="matches"></ul>
   </section>
 </main>
 
 <footer>
-  Stellenanzeigen von <a href="https://www.arbeitnow.com">Arbeitnow</a>.
-  Die Antworten schreibt ein Sprachmodell und können Fehler enthalten. Prüfe wichtige Angaben in der Anzeige.
+  <span data-text="adsFrom"></span> <a href="https://www.arbeitnow.com">Arbeitnow</a>.
+  <span data-text="mistakes"></span>
 </footer>
 
 <script>
 const $ = (id) => document.getElementById(id);
+
+// ---------- Languages ----------
+
+const TEXT = {
+  de: {
+    title: "Fragen an den Stellenmarkt",
+    intro: "Stelle eine Frage zu den gespeicherten Stellenanzeigen, oder finde Stellen, die zu deinem Lebenslauf passen.",
+    modeAsk: "Frage stellen",
+    modeMatch: "Lebenslauf abgleichen",
+    question: "Deine Frage",
+    questionExample: "Zum Beispiel: Welche Stellen gibt es im Marketing?",
+    ask: "Fragen",
+    examples: ["Gibt es Jobs mit Homeoffice in Berlin?", "Gibt es Ausbildungsplätze?",
+               "Welche Stellen gibt es im Marketing?"],
+    profile: "Lebenslauf als Text",
+    profileExample: "Ausbildung, Berufserfahrung, Kenntnisse und was du suchst",
+    city: "Wunschort",
+    cityOptional: "Wunschort (optional)",
+    match: "Passende Stellen finden",
+    privacy: "Der Text wird nur für diesen Abgleich verwendet und nicht gespeichert.",
+    answer: "Antwort",
+    cited: "Genannte Anzeigen",
+    other: (count) => `Weitere geprüfte Anzeigen (${count})`,
+    matches: "Passende Stellen",
+    scoreHint: "Punkte von 0 bis 100 aus Textähnlichkeit, gemeinsamen Kenntnissen und Ort. Über deine Chancen auf die Stelle sagen sie nichts aus.",
+    shared: "Gemeinsame Kenntnisse",
+    missing: "Nicht im Lebenslauf gefunden",
+    locationFits: "Wunschort oder Homeoffice",
+    noAds: "Es sind noch keine Stellenanzeigen gespeichert.",
+    askProgress: "Die Anzeigen werden geprüft. Das dauert meist 10 bis 40 Sekunden",
+    askInvalid: "Die Frage muss zwischen 3 und 500 Zeichen lang sein.",
+    matchProgress: "Der Lebenslauf wird mit den Anzeigen verglichen",
+    matchInvalid: "Der Lebenslauf muss zwischen 30 und 20.000 Zeichen lang sein.",
+    noResponse: "Es kam keine Antwort. Prüfe, ob alle Docker-Dienste laufen, und versuche es noch einmal.",
+    adsFrom: "Stellenanzeigen von",
+    mistakes: "Die Antworten schreibt ein Sprachmodell und können Fehler enthalten. Prüfe wichtige Angaben in der Anzeige.",
+  },
+  en: {
+    title: "Ask the Job Market",
+    intro: "Ask a question about the stored job ads, or find jobs that fit your CV. Most ads are in German, the answers are in English.",
+    modeAsk: "Ask a question",
+    modeMatch: "Match a CV",
+    question: "Your question",
+    questionExample: "For example: Which jobs are there in marketing?",
+    ask: "Ask",
+    examples: ["Are there jobs with home office in Berlin?", "Are there apprenticeships?",
+               "Which jobs are there in marketing?"],
+    profile: "CV as text",
+    profileExample: "Education, work experience, skills and what you are looking for",
+    city: "Preferred city",
+    cityOptional: "Preferred city (optional)",
+    match: "Find matching jobs",
+    privacy: "The text is only used for this match and is not stored.",
+    answer: "Answer",
+    cited: "Ads cited",
+    other: (count) => `Other ads checked (${count})`,
+    matches: "Matching jobs",
+    scoreHint: "Scores from 0 to 100, based on text similarity, shared skills and location. They say nothing about your chances of getting the job.",
+    shared: "Shared skills",
+    missing: "Not found in the CV",
+    locationFits: "Preferred city or remote",
+    noAds: "No job ads are stored yet.",
+    askProgress: "Checking the ads. This usually takes 10 to 40 seconds",
+    askInvalid: "The question must be 3 to 500 characters long.",
+    matchProgress: "Comparing the CV with the ads",
+    matchInvalid: "The CV must be 30 to 20,000 characters long.",
+    noResponse: "No response. Check that all Docker services are running and try again.",
+    adsFrom: "Job ads from",
+    mistakes: "The answers are written by a language model and can contain mistakes. Check important details in the ad.",
+  },
+};
+
+// The saved choice, otherwise the browser's language.
+let language = localStorage.getItem("language")
+  ?? (navigator.language.startsWith("de") ? "de" : "en");
+const t = (key) => TEXT[language][key];
+
+function setLanguage(chosen) {
+  language = chosen;
+  localStorage.setItem("language", chosen);
+  document.documentElement.lang = chosen;
+  document.title = t("title");
+  for (const node of document.querySelectorAll("[data-text]")) node.textContent = t(node.dataset.text);
+  for (const node of document.querySelectorAll("[data-placeholder]")) node.placeholder = t(node.dataset.placeholder);
+  for (const node of document.querySelectorAll("[data-label]")) node.setAttribute("aria-label", t(node.dataset.label));
+  for (const button of $("languages").children) {
+    button.setAttribute("aria-pressed", button.dataset.language === chosen);
+  }
+  $("examples").replaceChildren(...t("examples").map((question) => {
+    const button = element("button", question);
+    button.type = "button";
+    return button;
+  }));
+  // Results stay in the language they were made in, so they are removed.
+  clearResults();
+}
+
+// ---------- Showing results ----------
 const CITATION = /\[(\d+(?:\s*,\s*\d+)*)\]/g;
 
 // All text is added with textContent, never as HTML. The ads and the answer
@@ -255,7 +363,7 @@ function showResult({ answer, sources }) {
   $("other-section").hidden = other.length === 0;
   $("other-section").open = false;
   $("other-section").querySelector("summary").textContent =
-    `Weitere geprüfte Anzeigen (${other.length})`;
+    t("other")(other.length);
   $("result").hidden = false;
 }
 
@@ -264,9 +372,9 @@ function matchItem(match) {
   const text = element("div");
   text.append(adTitle(match), element("div", `${match.company}, ${match.location}`, "place"));
   const reasons = [
-    match.shared_skills.length && `Gemeinsame Kenntnisse: ${match.shared_skills.join(", ")}`,
-    match.missing_skills.length && `Nicht im Lebenslauf gefunden: ${match.missing_skills.join(", ")}`,
-    match.location_fits && "Wunschort oder Homeoffice",
+    match.shared_skills.length && `${t("shared")}: ${match.shared_skills.join(", ")}`,
+    match.missing_skills.length && `${t("missing")}: ${match.missing_skills.join(", ")}`,
+    match.location_fits && t("locationFits"),
   ];
   for (const reason of reasons.filter(Boolean)) text.append(element("div", reason, "reason"));
   item.append(element("span", Math.round(match.score * 100), "score"), text);
@@ -276,7 +384,7 @@ function matchItem(match) {
 function showMatches(matches) {
   $("matches").replaceChildren(...matches.map(matchItem));
   $("match-hint").hidden = matches.length === 0;
-  if (!matches.length) $("matches").append(element("li", "Es sind noch keine Stellenanzeigen gespeichert."));
+  if (!matches.length) $("matches").append(element("li", t("noAds")));
   $("match-result").hidden = false;
 }
 
@@ -315,16 +423,16 @@ async function send(path, data, { progress, invalid, show }) {
     $("status").className = "error";
     $("status").textContent = error.message === "422"
       ? invalid
-      : "Es kam keine Antwort. Prüfe, ob alle Docker-Dienste laufen, und versuche es noch einmal.";
+      : t("noResponse");
   } finally {
     clearInterval(timer);
     setBusy(false);
   }
 }
 
-const ask = (question) => send("/ask", { question }, {
-  progress: "Die Anzeigen werden geprüft. Das dauert meist 10 bis 40 Sekunden",
-  invalid: "Die Frage muss zwischen 3 und 500 Zeichen lang sein.",
+const ask = (question) => send("/ask", { question, language }, {
+  progress: t("askProgress"),
+  invalid: t("askInvalid"),
   show: showResult,
 });
 
@@ -339,8 +447,8 @@ $("modes").addEventListener("click", (event) => {
 $("match-form").addEventListener("submit", (event) => {
   event.preventDefault();
   send("/match", { profile: $("profile").value.trim(), city: $("city").value.trim() }, {
-    progress: "Der Lebenslauf wird mit den Anzeigen verglichen",
-    invalid: "Der Lebenslauf muss zwischen 30 und 20.000 Zeichen lang sein.",
+    progress: t("matchProgress"),
+    invalid: t("matchInvalid"),
     show: showMatches,
   });
 });
@@ -353,6 +461,10 @@ $("examples").addEventListener("click", (event) => {
   $("question").value = event.target.textContent;
   ask(event.target.textContent);
 });
+$("languages").addEventListener("click", (event) => {
+  if (event.target.dataset.language) setLanguage(event.target.dataset.language);
+});
+setLanguage(language);
 </script>
 </body>
 </html>

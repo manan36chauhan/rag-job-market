@@ -25,7 +25,18 @@
     font: 1rem/1.55 "Segoe UI", system-ui, sans-serif;
   }
   main, footer { max-width: 46rem; margin: 0 auto; padding: 0 1rem; }
-  main { padding-top: 3rem; }
+  main { padding-top: 1rem; }
+  .languages { display: flex; justify-content: flex-end; gap: .25rem; margin-bottom: 1.25rem; }
+  .languages button {
+    padding: .2rem .6rem;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: none;
+    color: var(--muted);
+    font: inherit;
+    font-size: .875rem;
+  }
+  .languages button[aria-pressed="true"] { border-color: var(--accent); color: var(--text); font-weight: 600; }
   h1 { margin: 0 0 .25rem; font-size: 1.75rem; line-height: 1.2; text-wrap: balance; }
   h2 { margin: 2rem 0 .75rem; font-size: 1.05rem; }
   .intro { margin: 0 0 1.5rem; color: var(--muted); }
@@ -114,48 +125,50 @@
 </head>
 <body>
 <main>
-  <h1>Fragen an den Stellenmarkt</h1>
-  <p class="intro">Demo meines Projekts <a href="https://github.com/manan36chauhan/rag-job-market">RAG Job Market</a>.
-    <span lang="en">Ask questions about German job ads, search them by meaning, or match them with a CV.</span></p>
-  <p class="notice">Alle Anzeigen und Firmen hier sind erfunden. Das vollständige Projekt durchsucht echte Anzeigen und läuft auf dem eigenen Rechner.
-    <span lang="en">All ads and companies on this page are made up.</span></p>
+  <!-- The page's text is in TEXT below. data-text and the other data- attributes
+       name the entry that fills each element. -->
+  <div class="languages" id="languages">
+    <button type="button" data-language="de" lang="de">Deutsch</button>
+    <button type="button" data-language="en" lang="en">English</button>
+  </div>
+  <h1 data-text="title"></h1>
+  <p class="intro"><span data-text="introStart"></span>
+    <a href="https://github.com/manan36chauhan/rag-job-market">RAG Job Market</a><span data-text="introEnd"></span></p>
+  <p class="notice" data-text="notice"></p>
 
   <div class="modes" id="modes">
-    <button type="button" data-mode="ask" aria-pressed="true">Antworten ansehen</button>
-    <button type="button" data-mode="search" aria-pressed="false">Anzeigen suchen</button>
-    <button type="button" data-mode="match" aria-pressed="false">Lebenslauf abgleichen</button>
+    <button type="button" data-mode="ask" aria-pressed="true" data-text="modeAsk"></button>
+    <button type="button" data-mode="search" aria-pressed="false" data-text="modeSearch"></button>
+    <button type="button" data-mode="match" aria-pressed="false" data-text="modeMatch"></button>
   </div>
 
   <div id="ask-mode">
     <p class="hint" id="recorded"></p>
     <div class="examples" id="questions"></div>
     <details class="more">
-      <summary>Weitere Fragen</summary>
+      <summary data-text="moreQuestions"></summary>
       <div class="examples" id="more-questions"></div>
     </details>
   </div>
 
   <div id="search-mode" hidden>
     <form id="search-form">
-      <input id="query" aria-label="Suche" placeholder="Zum Beispiel: Arbeit mit Tieren in Hamburg"
+      <input id="query" data-label="search" data-placeholder="searchExample"
              minlength="3" maxlength="500" required autocomplete="off">
-      <button>Suchen</button>
+      <button data-text="search"></button>
     </form>
-    <p class="hint">Die Suche vergleicht die Bedeutung, nicht nur die Wörter. Sie läuft in deinem Browser.
-      Beim ersten Mal lädt sie dafür ein Modell (etwa 135 MB).</p>
+    <p class="hint" data-text="searchHint"></p>
   </div>
 
   <div id="match-mode" hidden>
     <form id="match-form" class="stacked">
-      <label for="profile">Lebenslauf als Text</label>
-      <textarea id="profile" minlength="30" maxlength="20000" required
-                placeholder="Ausbildung, Berufserfahrung, Kenntnisse und was du suchst"></textarea>
-      <input id="city" aria-label="Wunschort" placeholder="Wunschort (optional)" maxlength="100">
-      <button>Passende Stellen finden</button>
+      <label for="profile" data-text="profile"></label>
+      <textarea id="profile" minlength="30" maxlength="20000" required data-placeholder="profileExample"></textarea>
+      <input id="city" data-label="city" data-placeholder="cityOptional" maxlength="100">
+      <button data-text="match"></button>
     </form>
-    <div class="examples"><button type="button" id="example-profile">Beispiel einfügen</button></div>
-    <p class="hint">Der Text bleibt in deinem Browser und wird nirgendwohin gesendet.
-      Beim ersten Mal lädt der Abgleich ein Modell (etwa 135 MB).</p>
+    <div class="examples"><button type="button" id="example-profile" data-text="insertExample"></button></div>
+    <p class="hint" data-text="matchHint"></p>
   </div>
 
   <p id="status" role="status"></p>
@@ -168,15 +181,114 @@
   </section>
 </main>
 
-<footer>
-  Das Modell und die Bibliothek für Suche und Abgleich kommen von Hugging Face und jsDelivr.
-  Dein Browser verbindet sich mit diesen Anbietern, sobald du eine Suche oder einen Abgleich startest.
-</footer>
+<footer data-text="footer"></footer>
 
 <script type="module">
 import { ads, answers, loadModel, matchJobs, profiles, recordedOn, searchAds } from "./search.js";
 
 const $ = (id) => document.getElementById(id);
+
+// ---------- Languages ----------
+
+const TEXT = {
+  de: {
+    title: "Fragen an den Stellenmarkt",
+    introStart: "Demo meines Projekts",
+    introEnd: ". Stelle Fragen zu deutschen Stellenanzeigen, durchsuche sie oder gleiche sie mit einem Lebenslauf ab.",
+    notice: "Alle Anzeigen und Firmen hier sind erfunden. Das vollständige Projekt durchsucht echte Anzeigen und läuft auf dem eigenen Rechner.",
+    modeAsk: "Antworten ansehen",
+    modeSearch: "Anzeigen suchen",
+    modeMatch: "Lebenslauf abgleichen",
+    recorded: (date) => "Wähle eine Frage. Die Antworten hat Gemma 4 12B auf meinem Rechner geschrieben. "
+      + `Sie sind vom ${date} aufgezeichnet und entstehen nicht live.`,
+    locale: "de-DE",
+    moreQuestions: "Weitere Fragen",
+    search: "Suchen",
+    searchExample: "Zum Beispiel: Arbeit mit Tieren in Hamburg",
+    searchHint: "Die Suche vergleicht die Bedeutung und die Wörter. Sie läuft in deinem Browser. Beim ersten Mal lädt sie dafür ein Modell (etwa 135 MB).",
+    profile: "Lebenslauf als Text",
+    profileExample: "Ausbildung, Berufserfahrung, Kenntnisse und was du suchst",
+    city: "Wunschort",
+    cityOptional: "Wunschort (optional)",
+    match: "Passende Stellen finden",
+    insertExample: "Beispiel einfügen",
+    matchHint: "Der Text bleibt in deinem Browser und wird nirgendwohin gesendet. Beim ersten Mal lädt der Abgleich ein Modell (etwa 135 MB).",
+    footer: "Das Modell und die Bibliothek für Suche und Abgleich kommen von Hugging Face und jsDelivr. Dein Browser verbindet sich mit diesen Anbietern, sobald du eine Suche oder einen Abgleich startest.",
+    readAd: "Anzeige lesen",
+    cited: (count) => `Das Modell hat ${count} Anzeigen geprüft und diese genannt:`,
+    noneCited: (count) => `Das Modell hat ${count} Anzeigen geprüft und keine genannt.`,
+    loading: "Das Modell wird geladen.",
+    loadingProgress: (megabytes) => `Das Modell wird geladen: ${megabytes} von etwa 135 MB.`,
+    comparing: "Die Anzeigen werden verglichen.",
+    failed: "Das hat nicht geklappt. Prüfe deine Internetverbindung und versuche es noch einmal.",
+    searchTitle: "Ähnlichste Anzeigen",
+    searchResultHint: "Es erscheinen immer fünf Treffer, auch wenn keiner passt. Im vollständigen Projekt wählt danach ein Sprachmodell die passenden aus.",
+    matches: "Passende Stellen",
+    scoreHint: "Punkte von 0 bis 100 aus Textähnlichkeit, gemeinsamen Kenntnissen und Ort. Über deine Chancen auf die Stelle sagen sie nichts aus.",
+    shared: "Gemeinsame Kenntnisse",
+    missing: "Nicht im Lebenslauf gefunden",
+    locationFits: "Wunschort oder Homeoffice",
+  },
+  en: {
+    title: "Ask the Job Market",
+    introStart: "Demo of my project",
+    introEnd: ". Ask questions about German job ads, search them, or match them with a CV.",
+    notice: "All ads and companies on this page are made up. Like real ads in Germany, they are in German. The full project searches real ads and runs on your own computer.",
+    modeAsk: "See answers",
+    modeSearch: "Search ads",
+    modeMatch: "Match a CV",
+    recorded: (date) => "Choose a question. The answers were written by Gemma 4 12B on my computer. "
+      + `They were recorded on ${date} and are not generated live.`,
+    locale: "en-GB",
+    moreQuestions: "More questions",
+    search: "Search",
+    searchExample: "For example: working with animals in Hamburg",
+    searchHint: "The search compares meanings and words. It runs in your browser and loads a model the first time (about 135 MB).",
+    profile: "CV as text",
+    profileExample: "Education, work experience, skills and what you are looking for",
+    city: "Preferred city",
+    cityOptional: "Preferred city (optional)",
+    match: "Find matching jobs",
+    insertExample: "Insert an example",
+    matchHint: "The text stays in your browser and is not sent anywhere. The first time, the matching loads a model (about 135 MB).",
+    footer: "The model and the library for search and matching come from Hugging Face and jsDelivr. Your browser connects to them as soon as you start a search or a match.",
+    readAd: "Read the ad",
+    cited: (count) => `The model checked ${count} ads and cited these:`,
+    noneCited: (count) => `The model checked ${count} ads and cited none.`,
+    loading: "Loading the model.",
+    loadingProgress: (megabytes) => `Loading the model: ${megabytes} of about 135 MB.`,
+    comparing: "Comparing the ads.",
+    failed: "That didn't work. Check your internet connection and try again.",
+    searchTitle: "Best matching ads",
+    searchResultHint: "There are always five results, even if none fits. In the full project, a language model then picks the ones that fit.",
+    matches: "Matching jobs",
+    scoreHint: "Scores from 0 to 100, based on text similarity, shared skills and location. They say nothing about your chances of getting the job.",
+    shared: "Shared skills",
+    missing: "Not found in the CV",
+    locationFits: "Preferred city or remote",
+  },
+};
+
+// The saved choice, otherwise the browser's language.
+let language = localStorage.getItem("language")
+  ?? (navigator.language.startsWith("de") ? "de" : "en");
+const t = (key) => TEXT[language][key];
+
+function setLanguage(chosen) {
+  language = chosen;
+  localStorage.setItem("language", chosen);
+  document.documentElement.lang = chosen;
+  for (const node of document.querySelectorAll("[data-text]")) node.textContent = t(node.dataset.text);
+  for (const node of document.querySelectorAll("[data-placeholder]")) node.placeholder = t(node.dataset.placeholder);
+  for (const node of document.querySelectorAll("[data-label]")) node.setAttribute("aria-label", t(node.dataset.label));
+  for (const button of $("languages").children) {
+    button.setAttribute("aria-pressed", button.dataset.language === chosen);
+  }
+  showQuestions();
+  // Results stay in the language they were made in, so they are removed.
+  clearResult();
+}
+
 const CITATION = /\[(\d+(?:\s*,\s*\d+)*)\]/g;
 
 // All text is added with textContent, never as HTML. The ads and the answer
@@ -232,7 +344,7 @@ function adItem(ad, label, className, reasons = []) {
   text.append(element("div", ad.title, "title"), element("div", `${ad.company}, ${ad.location}`, "place"));
   for (const reason of reasons.filter(Boolean)) text.append(element("div", reason, "reason"));
   const details = text.appendChild(element("details"));
-  details.append(element("summary", "Anzeige lesen"), element("p", ad.description));
+  details.append(element("summary", t("readAd")), element("p", ad.description));
   item.append(element("span", label, className), text);
   return item;
 }
@@ -264,27 +376,25 @@ function showRecorded({ question, answer, ads: ids }) {
   });
   showAnswer(answer, cited);
   $("answer").hidden = false;
-  showResult(question, items.length
-    ? `Das Modell hat ${ids.length} Anzeigen geprüft und diese genannt:`
-    : `Das Modell hat ${ids.length} Anzeigen geprüft und keine genannt.`, items);
+  showResult(question, t(items.length ? "cited" : "noneCited")(ids.length), items);
   $("result-title").focus();
 }
 
-const date = new Date(recordedOn).toLocaleDateString("de-DE", { dateStyle: "long", timeZone: "UTC" });
-$("recorded").textContent = "Wähle eine Frage. Die Antworten hat Gemma 4 12B auf meinem Rechner geschrieben. "
-  + `Sie sind vom ${date} aufgezeichnet und entstehen nicht live.`;
-const FIRST_QUESTIONS = [
-  "Gibt es Jobs mit Homeoffice in Berlin?",
-  "Ich habe einen Lkw-Führerschein. Welche Stelle passt zu mir?",
-  "Gibt es IT-Stellen in München?",
-  "Ich möchte mit Kindern oder Jugendlichen arbeiten. Was passt?",
-  "Gibt es Stellen als Pilot?",
-];
-for (const recorded of answers) {
-  const place = FIRST_QUESTIONS.includes(recorded.question) ? "questions" : "more-questions";
-  const button = $(place).appendChild(element("button", recorded.question));
-  button.type = "button";
-  button.addEventListener("click", () => showRecorded(recorded));
+// The questions shown first, by their place in the list. The others are under
+// "Weitere Fragen". Both languages have the same questions in the same order.
+const FIRST_QUESTIONS = [1, 5, 8, 14, 16];
+
+function showQuestions() {
+  const date = new Date(recordedOn).toLocaleDateString(t("locale"), { dateStyle: "long", timeZone: "UTC" });
+  $("recorded").textContent = t("recorded")(date);
+  $("questions").replaceChildren();
+  $("more-questions").replaceChildren();
+  answers[language].forEach((recorded, index) => {
+    const place = FIRST_QUESTIONS.includes(index) ? "questions" : "more-questions";
+    const button = $(place).appendChild(element("button", recorded.question));
+    button.type = "button";
+    button.addEventListener("click", () => showRecorded(recorded));
+  });
 }
 
 // ---------- Live search and CV matching ----------
@@ -294,18 +404,18 @@ async function run(work) {
   clearResult();
   const buttons = document.querySelectorAll("button");
   buttons.forEach((button) => { button.disabled = true; });
-  $("status").textContent = "Das Modell wird geladen.";
+  $("status").textContent = t("loading");
   try {
     await loadModel((megabytes) => {
-      $("status").textContent = `Das Modell wird geladen: ${Math.round(megabytes)} von etwa 135 MB.`;
+      $("status").textContent = t("loadingProgress")(Math.round(megabytes));
     });
-    $("status").textContent = "Die Anzeigen werden verglichen.";
+    $("status").textContent = t("comparing");
     await work();
     $("status").textContent = "";
   } catch (error) {
     console.error(error);
     $("status").className = "error";
-    $("status").textContent = "Das hat nicht geklappt. Prüfe deine Internetverbindung und versuche es noch einmal.";
+    $("status").textContent = t("failed");
   } finally {
     buttons.forEach((button) => { button.disabled = false; });
   }
@@ -315,8 +425,7 @@ $("search-form").addEventListener("submit", (event) => {
   event.preventDefault();
   run(async () => {
     const results = await searchAds($("query").value.trim());
-    showResult("Ähnlichste Anzeigen",
-      "Es erscheinen immer fünf Treffer, auch wenn keiner passt. Im vollständigen Projekt wählt danach ein Sprachmodell die passenden aus.",
+    showResult(t("searchTitle"), t("searchResultHint"),
       results.map(({ ad }, index) => adItem(ad, index + 1, "number")));
   });
 });
@@ -325,13 +434,12 @@ $("match-form").addEventListener("submit", (event) => {
   event.preventDefault();
   run(async () => {
     const matches = await matchJobs($("profile").value.trim(), $("city").value.trim());
-    showResult("Passende Stellen",
-      "Punkte von 0 bis 100 aus Textähnlichkeit, gemeinsamen Kenntnissen und Ort. Über deine Chancen auf die Stelle sagen sie nichts aus.",
+    showResult(t("matches"), t("scoreHint"),
       matches.map(({ ad, score, shared, missing, locationFits }) =>
         adItem(ad, Math.round(score * 100), "score", [
-          shared.length && `Gemeinsame Kenntnisse: ${shared.join(", ")}`,
-          missing.length && `Nicht im Lebenslauf gefunden: ${missing.join(", ")}`,
-          locationFits && "Wunschort oder Homeoffice",
+          shared.length && `${t("shared")}: ${shared.join(", ")}`,
+          missing.length && `${t("missing")}: ${missing.join(", ")}`,
+          locationFits && t("locationFits"),
         ])));
   });
 });
@@ -348,6 +456,11 @@ $("modes").addEventListener("click", (event) => {
   for (const name of ["ask", "search", "match"]) $(`${name}-mode`).hidden = name !== mode;
   clearResult();
 });
+
+$("languages").addEventListener("click", (event) => {
+  if (event.target.dataset.language) setLanguage(event.target.dataset.language);
+});
+setLanguage(language);
 </script>
 </body>
 </html>

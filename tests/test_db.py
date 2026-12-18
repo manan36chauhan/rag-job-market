@@ -30,9 +30,10 @@ class FakeConnection:
     ("location", "expected"),
     [
         ("Munich", {"Munich", "München"}),
+        ("München", {"Munich", "München"}),
         ("Frankfurt am Main, Hessen, Deutschland", {"Frankfurt"}),
         ("Garching bei München", {"Garching"}),
-        ("Schweiz | Zürich", {"Zürich"}),
+        ("Schweiz | Zürich", {"Zürich", "Zurich"}),
         ("Deutschland", set()),
     ],
 )
@@ -45,6 +46,7 @@ def test_city_names(location, expected):
     [
         ("Gibt es Jobs in Berlin?", {"Berlin", "Berlin, Berlin, Germany"}),
         ("jobs in münchen", {"Munich", "München"}),
+        ("jobs in Munich", {"Munich", "München"}),
         ("Stellen in Zürich oder Frankfurt",
          {"Schweiz | Zürich", "Frankfurt am Main, Hessen, Deutschland"}),
         # The town of Baden must not match the state.

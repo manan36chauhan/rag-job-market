@@ -16,9 +16,15 @@ CONTEXT_TOKENS = 32768
 MAX_ANSWER_TOKENS = 6000
 NO_ANSWER = "Das Modell hat keine Antwort geliefert. Bitte versuche es noch einmal."
 
+# The languages of the web page. The prompt stays German in both, only the
+# language of the answer changes.
+ANSWER_LANGUAGES = {"de": "auf Deutsch", "en": "auf Englisch, auch wenn die Anzeigen auf Deutsch sind"}
+NO_ANSWERS = {"de": NO_ANSWER, "en": "The model gave no answer. Please try again."}
+NO_ADS = {"de": "Es sind noch keine Stellenanzeigen gespeichert.", "en": "No job ads are stored yet."}
+
 # Keeps the model to the facts in the ads and lets it admit that nothing fits.
 SYSTEM_PROMPT = """\
-Du hilfst bei der Jobsuche und beantwortest Fragen auf Deutsch.
+Du hilfst bei der Jobsuche und beantwortest Fragen {language}.
 Regeln:
 - Nutze nur Informationen aus den Stellenanzeigen in der Nachricht.
 - Nenne nach jeder Aussage die Nummer der Anzeige, zum Beispiel [1].
@@ -72,23 +78,23 @@ def chat(messages: list[dict], tools: list[dict] | None = None) -> dict:
         return json.load(response)["message"]
 
 
-def ask_model(prompt: str) -> str:
-    """Send one prompt and return the answer."""
+def ask_model(prompt: str, language: str = "de") -> str:
+    """Send one prompt and return the answer in the language "de" or "en"."""
     message = chat([
-        {"role": "system", "content": SYSTEM_PROMPT},
+        {"role": "system", "content": SYSTEM_PROMPT.format(language=ANSWER_LANGUAGES[language])},
         {"role": "user", "content": prompt},
     ])
     # Empty if the model used up its tokens while still reasoning.
-    return message["content"].strip() or NO_ANSWER
+    return message["content"].strip() or NO_ANSWERS[language]
 
 
-def answer(question: str) -> tuple[str, list[tuple]]:
+def answer(question: str, language: str = "de") -> tuple[str, list[tuple]]:
     """Return the answer and the ads it is based on."""
     with connect() as conn:
         jobs = search_jobs(conn, question, ADS_PER_QUESTION)
     if not jobs:
-        return "Es sind noch keine Stellenanzeigen gespeichert.", []
-    return ask_model(build_prompt(question, jobs)), jobs
+        return NO_ADS[language], []
+    return ask_model(build_prompt(question, jobs), language), jobs
 
 
 # Asks one question: python -m app.rag "your question"

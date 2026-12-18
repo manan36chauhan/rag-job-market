@@ -16,7 +16,8 @@ def test_page_loads_and_credits_arbeitnow():
 
 def test_ask_returns_the_answer_with_numbered_sources(monkeypatch):
     job = ("Koch", "Beispiel GmbH", "Berlin", "https://example.com/1", "Langer Text", 0.71239)
-    monkeypatch.setattr(app.main, "answer", lambda question: ("Ja, es gibt eine Stelle [1].", [job]))
+    monkeypatch.setattr(app.main, "answer",
+                        lambda question, language: ("Ja, es gibt eine Stelle [1].", [job]))
 
     response = client.post("/ask", json={"question": "Gibt es Stellen als Koch?"})
 
@@ -36,7 +37,8 @@ def test_ask_returns_the_answer_with_numbered_sources(monkeypatch):
     }
 
 
-@pytest.mark.parametrize("body", [{}, {"question": "   "}, {"question": "x" * 501}])
+@pytest.mark.parametrize("body", [
+    {}, {"question": "   "}, {"question": "x" * 501}, {"question": "Gibt es Stellen?", "language": "fr"}])
 def test_ask_rejects_invalid_questions(body):
     assert client.post("/ask", json=body).status_code == 422
 
@@ -47,10 +49,19 @@ def test_match_rejects_invalid_profiles(body):
 
 
 def test_ask_hides_internal_errors(monkeypatch):
-    def fail(question):
+    def fail(question, language):
         raise ConnectionRefusedError("internal detail")
 
     monkeypatch.setattr(app.main, "answer", fail)
     response = client.post("/ask", json={"question": "Gibt es Stellen?"})
     assert response.status_code == 503
     assert "internal detail" not in response.text
+
+
+def test_ask_passes_the_language_on(monkeypatch):
+    languages = []
+    monkeypatch.setattr(app.main, "answer",
+                        lambda question, language: languages.append(language) or ("", []))
+    client.post("/ask", json={"question": "Are there jobs?", "language": "en"})
+    client.post("/ask", json={"question": "Gibt es Stellen?"})
+    assert languages == ["en", "de"]

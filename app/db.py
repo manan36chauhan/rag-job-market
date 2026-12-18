@@ -46,6 +46,7 @@ GERMAN_CITY_NAMES = {
     "Nuremberg": "Nürnberg",
     "Zurich": "Zürich",
 }
+ENGLISH_CITY_NAMES = {german: english for english, german in GERMAN_CITY_NAMES.items()}
 COUNTRIES = {"Deutschland", "Germany", "Schweiz", "Switzerland", "Österreich", "Austria"}
 REMOTE_LOCATIONS = ["Homeoffice", "Remote"]
 
@@ -101,15 +102,16 @@ def insert_job(
 def city_names(location: str) -> set[str]:
     """Return the names a question may use for a location.
 
-    "Frankfurt am Main, Hessen, Deutschland" becomes {"Frankfurt"},
-    and "Munich" becomes {"Munich", "München"}.
+    "Frankfurt am Main, Hessen, Deutschland" becomes {"Frankfurt"}, and both
+    "Munich" and "München" become {"Munich", "München"}, for questions in
+    German and in English.
     """
     parts = [part.strip() for part in re.split(r"[,|]", location)]
     cities = [part for part in parts if part and part not in COUNTRIES]
     if not cities:
         return set()
     city = re.split(r" am | an der | bei ", cities[0])[0]
-    return {city, GERMAN_CITY_NAMES.get(city, city)}
+    return {city, GERMAN_CITY_NAMES.get(city, city), ENGLISH_CITY_NAMES.get(city, city)}
 
 
 def filter_locations(locations: Iterable[str], question: str) -> list[str]:

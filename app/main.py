@@ -2,7 +2,7 @@
 
 import logging
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Literal
 
 import psycopg
 from fastapi import FastAPI, HTTPException
@@ -29,6 +29,8 @@ class AskRequest(BaseModel):
     question: Annotated[
         str, StringConstraints(strip_whitespace=True, min_length=3, max_length=500)
     ]
+    # The language of the answer: German or English
+    language: Literal["de", "en"] = "de"
 
     # The example shown on the test page.
     model_config = {
@@ -101,7 +103,7 @@ def match(request: MatchRequest) -> list[JobMatch]:
 def ask(request: AskRequest) -> AskResponse:
     """Answer a question with the stored job ads."""
     try:
-        text, jobs = answer(request.question)
+        text, jobs = answer(request.question, request.language)
     except (OSError, psycopg.OperationalError) as error:
         # Ollama or the database can't be reached, or took too long. The
         # details go to the log, not to the client.

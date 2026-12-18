@@ -4,7 +4,7 @@
 
 Ask questions about German job ads in plain language and get an answer with links to the matching ads. Everything runs locally: the embedding model, the vector database and the language model. No API key is needed.
 
-**[Try the demo](https://manan36chauhan.github.io/rag-job-market/)** with made-up ads. The search and the CV matching run live in your browser. The answers of the language model are recorded.
+**[Try the demo](https://manan36chauhan.github.io/rag-job-market/)** with made-up ads, in German or English. The search and the CV matching run live in your browser. The answers of the language model are recorded.
 
 I built this project to learn how a retrieval-augmented generation (RAG) system works, without using a RAG framework.
 
@@ -75,7 +75,7 @@ docker compose exec ollama ollama pull gemma4:12b
 docker compose run --rm app python -m app.ingest 3
 ```
 
-Then open <http://127.0.0.1:8000> and ask a question. The API documentation is at <http://127.0.0.1:8000/docs>. The first start takes longer because the embedding model is downloaded.
+Then open <http://127.0.0.1:8000> and ask a question. The page and the answers are in German or English; the button at the top switches between them. The API documentation is at <http://127.0.0.1:8000/docs>. The first start takes longer because the embedding model is downloaded.
 
 You can also use the command line:
 
@@ -91,7 +91,7 @@ docker compose run --rm app python -m app.db "Stelle als Softwareentwickler"
 
 ![Web page with a short CV and a ranked list of made-up jobs, each with shared and missing skills](docs/cv-matching.png)
 
-On the web page, choose "Lebenslauf abgleichen" and paste the CV as text. The CV is processed locally and never stored. This part doesn't use the language model, so it only takes a moment.
+On the web page, choose "Lebenslauf abgleichen" ("Match a CV") and paste the CV as text. The CV is processed locally and never stored. This part doesn't use the language model, so it only takes a moment.
 
 It also works on the command line. Save the CV as a text file (UTF-8) in a folder called `private`, which Git ignores. The city is optional.
 
@@ -215,9 +215,13 @@ docker compose run --rm app python -m app.evaluate --agent
 
 ## Online demo
 
-The demo is a static page, so it needs no server and costs nothing to host. `docs/search.js` does the search and the CV matching in the browser, with a compressed version of the same embedding model (a download of about 135 MB). A CV therefore never leaves the visitor's computer. With the evaluation data, the browser version reaches the same results as the Python version: 24 and 27 of 27 expected ads in the top 5 and top 10, and 10 of 10 CV profiles.
+The demo is a static page, so it needs no server and costs nothing to host. `docs/search.js` does the search and the CV matching in the browser, with a compressed version of the same embedding model (a download of about 135 MB). A CV therefore never leaves the visitor's computer. With the evaluation data, the browser version ranks the ads in the same order as the Python version, for all 20 questions in German and in English.
 
-The language model is too large for a browser, so the page shows recorded answers to the 20 evaluation questions, from the fourth run above. The question without an answer was asked a second time.
+The language model is too large for a browser, so the page shows recorded answers to the 20 evaluation questions, in German and in English. `app/export_demo.py` contains the English questions and records both versions.
+
+In German, all 20 answers cite exactly the expected ads. In English, 18 of 20 do. For "Are there trade jobs with a company car?", the electrician's ad wasn't among the 10 ads found, so the model said it found nothing. The ads are German, so the keyword search can't match English words such as "company car" with "Firmenwagen", and only the vector search works across both languages. In the other case, the model also named an apprenticeship for a graduate.
+
+Cities can be named in either language: a question about "Munich" finds ads in "München", and the other way round.
 
 ```bash
 # Update the data of the demo, including new answers
