@@ -120,6 +120,17 @@
   .ads .place { color: var(--muted); font-size: .925rem; }
   .ads .score { min-width: 2.6rem; font-size: 1.25rem; font-weight: 600; font-variant-numeric: tabular-nums; }
   .ads .reason { font-size: .925rem; }
+  .ads .apply {
+    display: inline-block;
+    margin-top: .4rem;
+    padding: .25rem .75rem;
+    border: 1px solid var(--accent);
+    border-radius: 6px;
+    font-size: .875rem;
+    font-weight: 600;
+    text-decoration: none;
+  }
+  .ads .apply:hover { background: var(--accent); color: var(--on-accent); }
   details { margin-top: 1rem; }
   summary { cursor: pointer; color: var(--muted); }
   details .ads { margin-top: .75rem; }
@@ -230,6 +241,8 @@ const TEXT = {
     shared: "Gemeinsame Kenntnisse",
     missing: "Nicht im Lebenslauf gefunden",
     locationFits: "Wunschort oder Homeoffice",
+    apply: "Zur Anzeige und bewerben ↗",
+    applyLabel: (title) => `${title}: Anzeige öffnen und bewerben (neuer Tab)`,
     noAds: "Es sind noch keine Stellenanzeigen gespeichert.",
     askProgress: "Die Anzeigen werden geprüft. Das dauert meist 10 bis 40 Sekunden",
     askInvalid: "Die Frage muss zwischen 3 und 500 Zeichen lang sein.",
@@ -268,6 +281,8 @@ const TEXT = {
     shared: "Shared skills",
     missing: "Not found in the CV",
     locationFits: "Preferred city or remote",
+    apply: "View the ad and apply ↗",
+    applyLabel: (title) => `${title}: open the ad and apply (new tab)`,
     noAds: "No job ads are stored yet.",
     askProgress: "Checking the ads. This usually takes 10 to 40 seconds",
     askInvalid: "The question must be 3 to 500 characters long.",
@@ -365,11 +380,24 @@ function adTitle(ad) {
   return title;
 }
 
+// A clear link to the ad, where the "apply" button of the job board is.
+// Nothing is sent: the visitor applies on the job board's page.
+function applyLink(ad) {
+  if (!ad.url.startsWith("https://")) return "";
+  const link = element("a", t("apply"), "apply");
+  link.href = ad.url;
+  link.target = "_blank";
+  link.rel = "noopener";
+  link.setAttribute("aria-label", t("applyLabel")(ad.title));
+  return link;
+}
+
 function adItem(ad) {
   const item = element("li");
   item.id = `ad-${ad.number}`;
   const text = element("div");
   text.append(adTitle(ad), element("div", `${ad.company}, ${ad.location}`, "place"));
+  text.append(applyLink(ad));
   item.append(element("span", ad.number, "number"), text);
   return item;
 }
@@ -401,6 +429,7 @@ function matchItem(match) {
     match.location_fits && t("locationFits"),
   ];
   for (const reason of reasons.filter(Boolean)) text.append(element("div", reason, "reason"));
+  text.append(applyLink(match));
   item.append(element("span", Math.round(match.score * 100), "score"), text);
   return item;
 }
