@@ -96,9 +96,10 @@ class FakeModel:
 def test_fields_are_counted_with_the_tested_accuracy():
     saved = {"model": FakeModel(), "report": {"confident": {"accuracy": 0.777}}}
     pairs = [("Python-Entwickler", None), ("Vertrieb", None), ("Python und SQL", None)]
-    assert field_stats(pairs, saved) == {"fields": [("it", 2), ("other", 1)], "field_accuracy": 0.777}
+    assert field_stats(pairs, saved) == {"fields": [("it", 2), ("other", 1)], "field_accuracy": 0.777,
+                                         "field_report": saved["report"]}
 
 
 def test_no_fields_before_the_classifier_is_trained(monkeypatch):
     monkeypatch.setattr("app.fields.load", lambda: None)
-    assert field_stats([("Python", None)]) == {"fields": [], "field_accuracy": None}
+    assert field_stats([("Python", None)]) == {"fields": [], "field_accuracy": None, "field_report": None}

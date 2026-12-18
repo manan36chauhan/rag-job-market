@@ -32,7 +32,7 @@ def test_market_numbers_are_up_to_date():
     # json turns the [name, count] pairs into lists, as the web page receives them.
     # The job fields need the trained classifier, which the tests don't have.
     counted = {key: value for key, value in DEMO["market"].items()
-               if key not in ("fields", "field_accuracy")}
+               if key not in ("fields", "field_accuracy", "field_report")}
     assert counted == json.loads(json.dumps(market_stats(DATA["ads"])))
 
 

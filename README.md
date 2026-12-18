@@ -256,6 +256,8 @@ docker compose run --rm app python -m app.fields --check
 
 The trained model is saved in `app/models/`, which Git ignores: it is made from the ads in your own database. It needs ads with tags; `app/ingest.py` stores them, and fills them in for ads loaded before. Without a trained model, the dashboard leaves the job field chart out. The dashboard shows the 81.7%, the accuracy of the fields it displays.
 
+Below the charts, the section "Wie gut ist der Klassifikator?" / "How good is the classifier?" shows this test report on the page itself: the accuracy against the baseline, the four methods, the F1 per field and the confusion matrix, with the most common mistake named. `/market` returns the report as `field_report`, and the online demo shows the same numbers, because they come from the real ads.
+
 One mistake I made: the first saved model couldn't be loaded by the web app. `python -m app.fields` runs the file as `__main__`, and the model file referred to its helper functions as `__main__.texts_of`. The command now runs the code of the imported module `app.fields`, and a test checks that a saved model contains no reference to `__main__`.
 
 ## Design decisions

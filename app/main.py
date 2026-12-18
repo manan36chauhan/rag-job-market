@@ -84,6 +84,8 @@ class MarketStats(BaseModel):
     # Empty until the classifier is trained with: python -m app.fields
     fields: list[tuple[str, int]] = []
     field_accuracy: float | None = None
+    # The classifier's test report: see cross_validate() in app/fields.py.
+    field_report: dict | None = None
 
 
 @app.get("/market")

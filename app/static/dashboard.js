@@ -43,6 +43,35 @@ const TEXT = {
       + "Ein Satz wie „nicht für dich, wenn du remote arbeiten willst“ zählt zum Beispiel mit.",
     percent: (value) => `${value} %`,
     locale: "de-DE",
+    model: "Wie gut ist der Klassifikator?",
+    modelIntro: (labelled, ads, date) => `Getestet an den ${labelled} von ${ads} echten Anzeigen, deren Kategorien `
+      + `genau zu einem Feld passen, mit 5-facher Kreuzvalidierung: Das Modell lernt mit vier Fünfteln der Anzeigen `
+      + `und wird am letzten Fünftel geprüft, fünfmal reihum. Die Anzeigen einer Firma bleiben im selben Fünftel, `
+      + `damit fast gleiche Anzeigen nicht im Training und im Test stehen. Stand: ${date}.`,
+    finalAccuracy: "Trefferquote des Modells",
+    baseline: "Immer das häufigste Feld",
+    confident: "Wenn es sicher ist",
+    confidentNote: (share, threshold) => `${share} der Anzeigen, Wahrscheinlichkeit ab ${threshold}`,
+    methods: "Methoden im Vergleich",
+    methodsHint: "Trefferquote bei Anzeigen, die das Modell nicht kannte. Macro-F1 zählt jedes Feld gleich, auch die kleinen.",
+    method: "Methode",
+    accuracy: "Richtig",
+    methodNames: { most_frequent: "Immer das häufigste Feld", words: "Nur Wörter (TF-IDF)",
+      embeddings: "Nur Embeddings", combined: "Wörter und Embeddings" },
+    used: "verwendet",
+    methodTip: (name, accuracy, f1) => `${name}: ${accuracy} richtig, Macro-F1 ${f1}`,
+    f1: "F1 je Berufsfeld",
+    f1Hint: "Für das verwendete Modell. 1 wäre fehlerfrei.",
+    f1Tip: (name, f1, count) => `${name}: F1 ${f1}, ${count} Anzeigen im Test`,
+    confusion: "Wo es sich irrt",
+    confusionHint: "Zeilen: Feld laut Kategorien der Anzeige. Spalten: vom Modell gewählt. "
+      + "Die Diagonale ist richtig. Je dunkler, desto größer der Anteil der Zeile.",
+    corner: "Kategorie ↓ Modell →",
+    shortNames: { it: "IT", marketing: "Marketing", sales: "Vertrieb", management: "Management",
+      finance: "Finanzen", engineering: "Technik", hr: "Personal" },
+    cellTip: (truth, guess, count, total) => `Laut Kategorien ${truth}, vom Modell ${guess}: `
+      + `${count} von ${total} Anzeigen (${percent(count, total)} %)`,
+    worst: (count, truth, guess) => `Häufigster Fehler: ${count} Anzeigen aus „${truth}“ hielt das Modell für „${guess}“.`,
   },
   en: {
     title: "The job market in numbers",
@@ -80,6 +109,35 @@ const TEXT = {
       + "A sentence such as \u201cnot for you if you want to work remotely\u201d counts too, for example.",
     percent: (value) => `${value}%`,
     locale: "en-GB",
+    model: "How good is the classifier?",
+    modelIntro: (labelled, ads, date) => `Tested on the ${labelled} of ${ads} real ads whose categories fit exactly `
+      + `one field, with 5-fold cross-validation: the model learns from four fifths of the ads and is tested on `
+      + `the last fifth, five times in turn. The ads of one company stay in the same fifth, so that near-identical `
+      + `ads are never in both training and test. As of ${date}.`,
+    finalAccuracy: "Accuracy of the model",
+    baseline: "Always the largest field",
+    confident: "When it is sure",
+    confidentNote: (share, threshold) => `${share} of the ads, probability ${threshold} or more`,
+    methods: "Methods compared",
+    methodsHint: "Accuracy on ads the model hadn't seen. Macro F1 counts every field equally, the small ones too.",
+    method: "Method",
+    accuracy: "Right",
+    methodNames: { most_frequent: "Always the largest field", words: "Words only (TF-IDF)",
+      embeddings: "Embeddings only", combined: "Words and embeddings" },
+    used: "used",
+    methodTip: (name, accuracy, f1) => `${name}: ${accuracy} right, macro F1 ${f1}`,
+    f1: "F1 per job field",
+    f1Hint: "For the model in use. 1 would be perfect.",
+    f1Tip: (name, f1, count) => `${name}: F1 ${f1}, ${count} ads in the test`,
+    confusion: "Where it goes wrong",
+    confusionHint: "Rows: field from the ad's categories. Columns: chosen by the model. "
+      + "The diagonal is right. The darker, the larger the share of the row.",
+    corner: "Category ↓ Model →",
+    shortNames: { it: "IT", marketing: "Marketing", sales: "Sales", management: "Management",
+      finance: "Finance", engineering: "Engineering", hr: "HR" },
+    cellTip: (truth, guess, count, total) => `By its categories ${truth}, by the model ${guess}: `
+      + `${count} of ${total} ads (${percent(count, total)}%)`,
+    worst: (count, truth, guess) => `Most common mistake: the model took ${count} ads from “${truth}” for “${guess}”.`,
   },
 };
 
@@ -121,6 +179,29 @@ const STYLE = `
   .dashboard details table { margin-top: .5rem; border-collapse: collapse; }
   .dashboard details td, .dashboard details th { padding: .15rem 1rem .15rem 0; text-align: left; font-variant-numeric: tabular-nums; }
   .dashboard .notes { margin: 1rem 0 0; color: var(--muted); font-size: .825rem; }
+  .dashboard .tile-note { color: var(--muted); font-size: .8rem; }
+  .dashboard .model { margin-top: 2rem; padding-top: 1.5rem; border-top: 1px solid var(--line); }
+  .dashboard .model h2 { font-size: 1.25rem; }
+  .dashboard .bars thead th { color: var(--muted); font-size: .8rem; }
+  .dashboard figure { min-width: 0; }
+  .dashboard .score tbody th { white-space: normal; width: auto; min-width: 7rem; }
+  .dashboard .score thead th { padding-left: .5rem; text-align: right; }
+  .dashboard .score thead th:first-child { padding-left: 0; text-align: left; }
+  .dashboard .score td.value { width: 1%; }
+  .dashboard .score-bar { display: flex; min-width: 3rem; }
+  .dashboard .score-bar .bar { flex: 0 0 calc(100% * var(--share)); }
+  .dashboard .bars td.value { padding-left: .5rem; text-align: right; white-space: nowrap; }
+  .dashboard .bars th strong { font-weight: 600; }
+  .dashboard .scroll { overflow-x: auto; }
+  .dashboard table.matrix { border-collapse: separate; border-spacing: 2px; font-size: .825rem; }
+  .dashboard .matrix th { padding: .2rem .4rem; font-weight: 400; color: var(--muted); white-space: nowrap; }
+  .dashboard .matrix tbody th { text-align: left; color: var(--text); }
+  .dashboard .matrix td { min-width: 2.6rem; padding: .3rem .4rem; border-radius: 4px; text-align: center;
+    font-variant-numeric: tabular-nums; }
+  .dashboard .matrix td.zero { color: var(--muted); }
+  .dashboard .matrix td.right { font-weight: 600; }
+  .dashboard .matrix td:hover, .dashboard .matrix td:focus { outline: 2px solid var(--text); outline-offset: -2px; }
+  .dashboard .worst { margin: .75rem 0 0; font-size: .875rem; }
   .dashboard .tip { position: fixed; z-index: 10; max-width: 18rem; padding: .35rem .6rem; border: 1px solid var(--line);
     border-radius: 6px; background: var(--surface); color: var(--text); font-size: .825rem; pointer-events: none;
     box-shadow: 0 2px 8px rgb(0 0 0 / .15); }
@@ -168,9 +249,10 @@ function addTooltip(root) {
   root.addEventListener("focusout", hide);
 }
 
-function tile(label, value) {
+function tile(label, value, note = "") {
   const node = element("div", "", "tile");
   node.append(element("div", label, "tile-label"), element("div", value, "tile-value"));
+  if (note) node.append(element("div", note, "tile-note"));
   return node;
 }
 
@@ -252,6 +334,116 @@ function dayChart(days, text) {
   return figure;
 }
 
+// Scores from 0 to 1, with the bars on the same 0 to 1 scale, so that a
+// short bar really is a bad score. rows: [label, score, shown value, tooltip,
+// more cells]. head: the column names, or nothing.
+function scoreChart(title, hint, rows, head = null) {
+  const figure = element("figure", "", "score");
+  const caption = figure.appendChild(element("figcaption", title));
+  caption.append(element("span", hint));
+  const table = figure.appendChild(element("table", "", "bars"));
+  if (head) {
+    const row = table.appendChild(element("thead")).appendChild(element("tr"));
+    // The bar column has no name; the numbers next to it have.
+    for (const name of [head[0], "", ...head.slice(1)]) row.append(element("th", name));
+  }
+  const body = table.appendChild(element("tbody"));
+  for (const [label, score, shown, tip, ...more] of rows) {
+    const row = body.appendChild(element("tr"));
+    row.tabIndex = 0;
+    row.dataset.tip = tip;
+    const name = row.appendChild(element("th"));
+    name.scope = "row";
+    name.append(label);  // a text or an element
+    const bar = row.appendChild(element("td")).appendChild(element("div", "", "score-bar"))
+      .appendChild(element("span", "", "bar"));
+    bar.style.setProperty("--share", score);
+    bar.setAttribute("aria-hidden", "true");
+    row.append(element("td", shown, "value"));
+    for (const cell of more) row.append(element("td", cell, "value"));
+  }
+  return figure;
+}
+
+// The confusion matrix as a table. The color of a cell is its share of the
+// row: one hue from light to dark. At most 60 % of the bar color, so the
+// numbers stay readable on it in both light and dark mode.
+function confusionChart(report, fields, text) {
+  const figure = element("figure", "", "wide");
+  const caption = figure.appendChild(element("figcaption", text.confusion));
+  caption.append(element("span", text.confusionHint));
+  const table = figure.appendChild(element("div", "", "scroll")).appendChild(element("table", "", "matrix"));
+  const head = table.appendChild(element("thead")).appendChild(element("tr"));
+  head.append(element("th", text.corner));
+  for (const field of fields) {
+    head.appendChild(element("th", text.shortNames[field])).scope = "col";
+  }
+  const body = table.appendChild(element("tbody"));
+  let worst = { count: 0 };
+  report.confusion.forEach((counts, row) => {
+    const total = counts.reduce((sum, count) => sum + count, 0);
+    const line = body.appendChild(element("tr"));
+    line.appendChild(element("th", text.shortNames[fields[row]])).scope = "row";
+    counts.forEach((count, column) => {
+      const cell = line.appendChild(element("td", count));
+      if (count === 0) {
+        cell.className = "zero";
+        return;
+      }
+      if (row === column) cell.className = "right";
+      else if (count > worst.count) worst = { count, row, column };
+      const share = total ? count / total : 0;
+      cell.style.background = `color-mix(in srgb, var(--bar) ${Math.round(60 * share)}%, transparent)`;
+      cell.tabIndex = 0;
+      cell.dataset.tip = text.cellTip(text.fieldNames[fields[row]], text.fieldNames[fields[column]], count, total);
+    });
+  });
+  if (worst.count) {
+    figure.append(element("p", text.worst(worst.count,
+      text.fieldNames[fields[worst.row]], text.fieldNames[fields[worst.column]]), "worst"));
+  }
+  return figure;
+}
+
+// "How good is the classifier?": its test report from app/fields.py.
+function modelSection(report, text) {
+  const number = (value, digits) => value.toLocaleString(text.locale,
+    { minimumFractionDigits: digits, maximumFractionDigits: digits });
+  const share = (value) => text.percent(number(100 * value, 1));
+  const fields = Object.keys(report.per_field);
+  const methods = report.methods;
+  const day = new Date(`${report.date}T00:00:00Z`)
+    .toLocaleDateString(text.locale, { dateStyle: "long", timeZone: "UTC" });
+
+  const section = element("section", "", "model");
+  section.append(element("h2", text.model),
+    element("p", text.modelIntro(report.labelled, report.ads, day), "source"));
+  const tiles = section.appendChild(element("div", "", "tiles"));
+  tiles.append(
+    tile(text.finalAccuracy, share(methods.combined.accuracy)),
+    tile(text.baseline, share(methods.most_frequent.accuracy)),
+    tile(text.confident, share(report.confident.accuracy),
+      text.confidentNote(share(report.confident.share), number(report.confident.threshold, 2))),
+  );
+
+  const charts = section.appendChild(element("div", "", "charts"));
+  charts.append(
+    scoreChart(text.methods, text.methodsHint, Object.entries(methods).map(([name, scores]) => {
+      let label = text.methodNames[name];
+      const tip = text.methodTip(label, share(scores.accuracy), number(scores.macro_f1, 2));
+      if (name === "combined") {
+        label = element("strong", `${label} (${text.used})`);
+      }
+      return [label, scores.accuracy, share(scores.accuracy), tip, number(scores.macro_f1, 2)];
+    }), [text.method, text.accuracy, "Macro-F1"]),
+    scoreChart(text.f1, text.f1Hint, fields.map((field) => [text.fieldNames[field], report.f1_per_field[field],
+      number(report.f1_per_field[field], 2),
+      text.f1Tip(text.fieldNames[field], number(report.f1_per_field[field], 2), report.per_field[field])])),
+    confusionChart(report, fields, text),
+  );
+  return section;
+}
+
 let styled = false;
 
 // Draws the dashboard into root. Call it again after a language change.
@@ -292,5 +484,6 @@ export function renderDashboard(root, stats, language) {
   );
   if (stats.days.length > 1) charts.append(dayChart(stats.days, text));
   root.append(element("p", text.notes, "notes"));
+  if (stats.field_report) root.append(modelSection(stats.field_report, text));
   addTooltip(root);
 }

@@ -119,14 +119,17 @@ def field_stats(pairs: list, saved: dict | None = None) -> dict:
 
     Returns the number of ads per field, largest first, and how often the
     classifier was right on test ads when it was sure enough to name a field,
-    so that the page can say how reliable the chart is.
+    so that the page can say how reliable the chart is. field_report is the
+    whole test report of app/fields.py (methods, F1 per field, confusion
+    matrix), for the "How good is the classifier?" part of the dashboard.
     """
     saved = saved or fields.load()
     if saved is None:
-        return {"fields": [], "field_accuracy": None}
+        return {"fields": [], "field_accuracy": None, "field_report": None}
     counts = Counter(fields.predict(saved["model"], pairs))
     return {"fields": sorted(counts.items(), key=lambda item: (-item[1], item[0])),
-            "field_accuracy": saved["report"]["confident"]["accuracy"]}
+            "field_accuracy": saved["report"]["confident"]["accuracy"],
+            "field_report": saved["report"]}
 
 
 def stored_market_stats(conn: psycopg.Connection) -> dict:

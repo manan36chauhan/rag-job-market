@@ -98,7 +98,7 @@ def test_market_returns_the_numbers(monkeypatch):
     response = client.get("/market")
     # Without a trained classifier, the job fields are empty.
     assert response.status_code == 200
-    assert response.json() == {**numbers, "fields": [], "field_accuracy": None}
+    assert response.json() == {**numbers, "fields": [], "field_accuracy": None, "field_report": None}
 
 
 def test_market_without_database_says_so(monkeypatch):
