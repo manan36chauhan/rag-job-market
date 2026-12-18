@@ -85,6 +85,9 @@
     color: var(--on-accent);
     font-weight: 600;
   }
+  .web-option { display: flex; gap: .5rem; align-items: flex-start; margin-top: .75rem; font-size: .925rem; cursor: pointer; }
+  .web-option input { flex: none; width: 1.05rem; height: 1.05rem; margin: .15rem 0 0; padding: 0; accent-color: var(--accent); }
+  .web-option .hint { display: block; margin: 0; }
   .examples { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .75rem; }
   .examples button {
     padding: .3rem .7rem;
@@ -98,7 +101,8 @@
 
   #status { margin: 1.5rem 0 0; color: var(--muted); font-variant-numeric: tabular-nums; }
   #status:empty { display: none; }
-  #status.error { color: var(--error); }
+  #status.error, #web-unsourced { color: var(--error); }
+  #web-unsourced { margin: .5rem 0 0; font-size: .925rem; }
 
   #answer {
     padding: 1rem 1.25rem;
@@ -162,6 +166,12 @@
            minlength="3" maxlength="500" required autocomplete="off">
     <button data-text="ask"></button>
   </form>
+  <!-- Only on the local page: the online demo has no server and no key. -->
+  <label class="web-option">
+    <input type="checkbox" id="web">
+    <span><span data-text="webSearch"></span>
+      <span class="hint" data-text="webHint"></span></span>
+  </label>
   <div class="examples" id="examples"></div>
   </div>
 
@@ -191,6 +201,12 @@
     <div id="cited-section">
       <h2 data-text="cited"></h2>
       <ul class="ads" id="cited"></ul>
+    </div>
+    <div id="web-section">
+      <h2 data-text="webCited"></h2>
+      <ul class="ads" id="web-pages"></ul>
+      <p class="hint" data-text="webNote"></p>
+      <p class="error" id="web-unsourced" data-text="webUnsourced" hidden></p>
     </div>
     <details id="other-section">
       <summary></summary>
@@ -252,6 +268,13 @@ const TEXT = {
     noAds: "Es sind noch keine Stellenanzeigen gespeichert.",
     askProgress: "Die Anzeigen werden geprüft. Das dauert meist 10 bis 40 Sekunden",
     askInvalid: "Die Frage muss zwischen 3 und 500 Zeichen lang sein.",
+    webSearch: "Auch im Internet suchen",
+    webHint: "Wenn die gespeicherten Anzeigen die Frage nicht beantworten, etwa bei Gehältern. Mit Tavily, dauert länger.",
+    webProgress: "Die Anzeigen werden geprüft, wenn nötig auch das Internet. Das dauert meist 20 bis 90 Sekunden",
+    webCited: "Genannte Webseiten",
+    webNote: "Diese Angaben stammen aus dem Internet und wurden nicht geprüft.",
+    noWebKey: "Die Websuche ist nicht eingerichtet: Trage TAVILY_API_KEY in .env ein und starte die App neu.",
+    webUnsourced: "Achtung: Die Antwort nennt Webseiten, die das Modell gar nicht abgerufen hat. Diese Angaben sind nicht belegt.",
     matchProgress: "Der Lebenslauf wird mit den Anzeigen verglichen",
     matchInvalid: "Der Lebenslauf muss zwischen 30 und 20.000 Zeichen lang sein.",
     noResponse: "Es kam keine Antwort. Prüfe, ob alle Docker-Dienste laufen, und versuche es noch einmal.",
@@ -294,6 +317,13 @@ const TEXT = {
     noAds: "No job ads are stored yet.",
     askProgress: "Checking the ads. This usually takes 10 to 40 seconds",
     askInvalid: "The question must be 3 to 500 characters long.",
+    webSearch: "Also search the web",
+    webHint: "When the stored ads don't answer the question, for example about salaries. Uses Tavily, takes longer.",
+    webProgress: "Checking the ads, and the web if needed. This usually takes 20 to 90 seconds",
+    webCited: "Web pages cited",
+    webNote: "This information comes from the internet and wasn't checked.",
+    noWebKey: "Web search isn't set up: add TAVILY_API_KEY to .env and restart the app.",
+    webUnsourced: "Warning: the answer cites web pages that the model never fetched. Those statements have no source.",
     matchProgress: "Comparing the CV with the ads",
     matchInvalid: "The CV must be 30 to 20,000 characters long.",
     noResponse: "No response. Check that all Docker services are running and try again.",
@@ -357,6 +387,10 @@ function setLanguage(chosen) {
 
 // ---------- Showing results ----------
 const CITATION = /\[(\d+(?:\s*,\s*\d+)*)\]/g;
+// Web pages are cited as [W1] or [W1, W2].
+const WEB_CITATION = /\[(W\d+(?:\s*,\s*W\d+)*)\]/g;
+// The numbers of the web pages listed under the answer, so [W1] can link there.
+let listedPages = new Set();
 
 // All text is added with textContent, never as HTML. The ads and the answer
 // come from outside, so they must not be able to insert code into the page.
@@ -367,11 +401,22 @@ function element(tag, text = "", className = "") {
   return node;
 }
 
-// Adds one line of the answer: **bold** text, and [1] as a link to the ad.
+// Adds one line of the answer: **bold** text, [1] as a link to the ad and
+// [W1] as a link to the web page.
 function addLine(parent, line, numbers) {
-  for (const part of line.split(/(\*\*.+?\*\*|\[\d+(?:\s*,\s*\d+)*\])/)) {
+  for (const part of line.split(/(\*\*.+?\*\*|\[\d+(?:\s*,\s*\d+)*\]|\[W\d+(?:\s*,\s*W\d+)*\])/)) {
     if (/^\*\*.+\*\*$/.test(part)) {
       addLine(parent.appendChild(element("strong")), part.slice(2, -2), numbers);
+    } else if (/^\[W\d/.test(part)) {
+      parent.append("[");
+      part.slice(1, -1).split(",").map((name) => name.trim()).forEach((name, index) => {
+        if (index) parent.append(", ");
+        if (!listedPages.has(Number(name.slice(1)))) return parent.append(name);
+        const link = element("a", name);
+        link.href = `#web-${name.slice(1)}`;
+        parent.append(link);
+      });
+      parent.append("]");
     } else if (/^\[\d/.test(part)) {
       parent.append("[");
       part.slice(1, -1).split(",").map(Number).forEach((number, index) => {
@@ -438,11 +483,31 @@ function adItem(ad) {
   return item;
 }
 
-function showResult({ answer, sources }) {
+// A web page found by the web search: its title as a link, and the site.
+function webItem(page) {
+  const item = element("li");
+  item.id = `web-${page.number}`;
+  const text = element("div");
+  text.append(adTitle(page), element("div", new URL(page.url).hostname, "place"));
+  item.append(element("span", `W${page.number}`, "number"), text);
+  return item;
+}
+
+function showResult({ answer, sources, web_pages: pages = [] }) {
   const cited = new Set(
     [...answer.matchAll(CITATION)].flatMap((match) => match[1].split(",").map(Number)));
   const named = sources.filter((ad) => cited.has(ad.number));
   const other = sources.filter((ad) => !cited.has(ad.number));
+  // Only the web pages that the answer names, as in the command line version.
+  const citedPages = new Set([...answer.matchAll(WEB_CITATION)]
+    .flatMap((match) => match[1].split(",").map((name) => Number(name.trim().slice(1)))));
+  const namedPages = pages.filter((page) => citedPages.has(page.number) && page.url.startsWith("https://"));
+  listedPages = new Set(namedPages.map((page) => page.number));
+  $("web-pages").replaceChildren(...namedPages.map(webItem));
+  // The model can write [W1] without having searched. Then say so clearly.
+  const unsourced = [...citedPages].some((number) => !listedPages.has(number));
+  $("web-unsourced").hidden = !unsourced;
+  $("web-section").hidden = namedPages.length === 0 && !unsourced;
 
   showAnswer(answer, new Set(named.map((ad) => ad.number)));
   $("cited").replaceChildren(...named.map(adItem));
@@ -478,7 +543,7 @@ function showMatches(matches) {
 }
 
 function setBusy(busy) {
-  document.querySelectorAll("button").forEach((button) => { button.disabled = busy; });
+  document.querySelectorAll("button, #web").forEach((control) => { control.disabled = busy; });
 }
 
 function clearResults() {
@@ -510,8 +575,8 @@ async function send(path, data, { progress, invalid, show }) {
     $("status").textContent = "";
   } catch (error) {
     $("status").className = "error";
-    $("status").textContent = error.message === "422"
-      ? invalid
+    $("status").textContent = error.message === "422" ? invalid
+      : error.message === "409" ? t("noWebKey")  // web search without a key
       : t("noResponse");
   } finally {
     clearInterval(timer);
@@ -519,8 +584,8 @@ async function send(path, data, { progress, invalid, show }) {
   }
 }
 
-const ask = (question) => send("/ask", { question, language }, {
-  progress: t("askProgress"),
+const ask = (question) => send("/ask", { question, language, web: $("web").checked }, {
+  progress: t($("web").checked ? "webProgress" : "askProgress"),
   invalid: t("askInvalid"),
   show: showResult,
 });

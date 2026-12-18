@@ -149,6 +149,10 @@ docker compose run --rm app python -m app.agent --web "Welche Firmen in Potsdam 
 
 The tool is off unless you add `--web`, so the evaluation stays repeatable and uses no credits. The model cites web pages as `[W1]`, separately from the stored ads, and has to say that this information comes from the internet. Web pages are treated as data: the prompt tells the model not to follow instructions in them. If the search fails, for example because the credits are used up, the model gets the error and answers without it.
 
+On the web page, the box "Auch im Internet suchen" / "Also search the web" under the question does the same: the question then goes to the agent with web search instead of the single search, and the answer lists the web pages it cites. Without a key, the page says how to set one up. Restart the app with `docker compose up -d app` after adding the key, because `docker compose restart` doesn't read `.env` again.
+
+Once, in a test, the model wrote `[W1]` in an English answer without having searched at all. The prompt now forbids that, and the page also checks it: if the answer cites a web page that wasn't fetched, it shows a warning that those statements have no source. In two more runs of the same question, it searched each time.
+
 ### Prepare applications
 
 `app/apply.py` takes the jobs that fit a CV best and writes one Markdown file for each, with the link to the ad, the shared and missing skills, and a cover letter draft from the language model. The files go to `private/applications/`, which Git ignores.
@@ -387,4 +391,4 @@ docker compose run --rm tests
 
 The job ads come from the free [Arbeitnow](https://www.arbeitnow.com) job board API. They are not part of this repository. If you use the API yourself, please read the [Arbeitnow terms](https://www.arbeitnow.com/terms), which require a link back to the site.
 
-Web search results come from [Tavily](https://tavily.com) and are only fetched when the agent runs with `--web`.
+Web search results come from [Tavily](https://tavily.com) and are only fetched when the agent runs with `--web`, or when the box for web search is ticked on the web page.

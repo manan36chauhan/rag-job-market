@@ -1,6 +1,7 @@
 """Web page and API: ask questions about the job ads, or match a CV to them."""
 
 import logging
+import os
 from pathlib import Path
 from typing import Annotated, Literal
 
@@ -9,6 +10,7 @@ from fastapi import FastAPI, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, StringConstraints
 
+from app import agent
 from app.cv_reader import MAX_BYTES, CVReadError, read_cv
 from app.db import connect
 from app.market import stored_market_stats
@@ -34,6 +36,9 @@ class AskRequest(BaseModel):
     ]
     # The language of the answer: German or English
     language: Literal["de", "en"] = "de"
+    # Lets the agent search the web when the stored ads don't answer the
+    # question (app/agent.py). Needs TAVILY_API_KEY and costs Tavily credits.
+    web: bool = False
 
     # The example shown on the test page.
     model_config = {
@@ -52,11 +57,21 @@ class Source(BaseModel):
     similarity: float
 
 
+class WebPage(BaseModel):
+    """One web page found by the web search. The number matches the [W1] in the answer."""
+
+    number: int
+    title: str
+    url: str
+
+
 class AskResponse(BaseModel):
     """What the client gets back."""
 
     answer: str
     sources: list[Source]
+    # Only filled when web search was allowed.
+    web_pages: list[WebPage] = []
 
 
 @app.get("/", include_in_schema=False)
@@ -157,9 +172,16 @@ def cv_text(file: UploadFile) -> CVText:
 # thread, so a slow answer doesn't block other requests.
 @app.post("/ask")
 def ask(request: AskRequest) -> AskResponse:
-    """Answer a question with the stored job ads."""
+    """Answer a question with the stored job ads, and with the web if allowed."""
+    if request.web and not os.environ.get("TAVILY_API_KEY", "").strip():
+        raise HTTPException(409, "Web search needs TAVILY_API_KEY in .env.")
+    pages = []
     try:
-        text, jobs = answer(request.question, request.language)
+        if request.web:
+            # The agent decides itself whether it needs the web.
+            text, jobs = agent.answer(request.question, web_pages=pages, language=request.language)
+        else:
+            text, jobs = answer(request.question, request.language)
     except (OSError, psycopg.OperationalError) as error:
         # Ollama or the database can't be reached, or took too long. The
         # details go to the log, not to the client.
@@ -179,4 +201,6 @@ def ask(request: AskRequest) -> AskResponse:
             )
             for number, (title, company, location, url, _, similarity) in enumerate(jobs, 1)
         ],
+        web_pages=[WebPage(number=number, title=page.title, url=page.url)
+                   for number, page in enumerate(pages, 1)],
     )

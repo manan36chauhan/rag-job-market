@@ -120,3 +120,12 @@ def test_web_search_errors_are_reported_to_the_model(monkeypatch):
     monkeypatch.setattr(app.agent, "search_web", fail)
     result = Toolbox(conn=None, web_pages=[]).run("search_web", {"query": "x"})
     assert result.startswith("Fehler") and "credits" in result
+
+
+def test_agent_answers_in_the_language_of_the_page(monkeypatch):
+    seen = use_script(monkeypatch, [{"content": ""}])
+    # An empty reply gives the "no answer" text in the chosen language.
+    assert app.agent.answer("Are there jobs?", language="en")[0] == "The model gave no answer. Please try again."
+    assert "auf Englisch" in seen[0]["content"]
+    app.agent.answer("Gibt es Stellen?")
+    assert "Fragen auf Deutsch" in seen[0]["content"]

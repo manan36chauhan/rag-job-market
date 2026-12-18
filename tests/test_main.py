@@ -34,7 +34,35 @@ def test_ask_returns_the_answer_with_numbered_sources(monkeypatch):
                 "similarity": 0.712,
             }
         ],
+        "web_pages": [],
     }
+
+
+def test_ask_with_web_search_uses_the_agent(monkeypatch):
+    from app.web_search import WebResult
+    job = ("Koch", "Beispiel GmbH", "Berlin", "https://example.com/1", "Langer Text", 0.5)
+    calls = []
+
+    def agent_answer(question, web_pages, language):
+        calls.append((question, language))
+        web_pages.append(WebResult("Gehälter", "https://example.org/gehalt", "Text"))
+        return "Etwa 60.000 € [W1], eine Stelle [1].", [job]
+
+    monkeypatch.setenv("TAVILY_API_KEY", "test-key")
+    monkeypatch.setattr(app.main.agent, "answer", agent_answer)
+    monkeypatch.setattr(app.main, "answer", lambda *arguments: pytest.fail("the single search ran"))
+    response = client.post("/ask", json={"question": "Was verdient ein Koch?", "language": "en", "web": True})
+
+    assert response.status_code == 200
+    assert calls == [("Was verdient ein Koch?", "en")]
+    assert response.json()["web_pages"] == [{"number": 1, "title": "Gehälter", "url": "https://example.org/gehalt"}]
+    assert response.json()["sources"][0]["title"] == "Koch"
+
+
+def test_ask_with_web_search_needs_the_key(monkeypatch):
+    monkeypatch.delenv("TAVILY_API_KEY", raising=False)
+    response = client.post("/ask", json={"question": "Was verdient ein Koch?", "web": True})
+    assert response.status_code == 409
 
 
 @pytest.mark.parametrize("body", [
