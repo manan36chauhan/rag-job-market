@@ -25,7 +25,7 @@ EVAL_DATABASE = "rag_eval"
 # The results of the current version. With --check, the evaluation fails if a
 # change makes any of them worse, which GitHub runs on every push.
 MINIMUMS = {
-    "search top 3": 23,
+    "search top 3": 24,
     "search top 5": 25,
     "search top 10": 27,
     "CV best job first": 10,

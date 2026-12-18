@@ -35,8 +35,9 @@ flowchart LR
     D --> E[(Postgres<br>+ pgvector)]
     subgraph Question
         F[Question] --> G[Embed question,<br>detect city]
-        G --> H[Find 10 best ads:<br>meaning + keywords]
-        H --> I[Gemma 4 12B<br>via Ollama]
+        G --> H[Find 20 candidates:<br>meaning + keywords]
+        H --> R[Rerank, keep<br>the 10 best]
+        R --> I[Gemma 4 12B<br>via Ollama]
         I --> J[Answer + links]
     end
     E --> H
@@ -48,6 +49,7 @@ flowchart LR
 | `app/ingest.py` | Downloads the ads, removes the HTML, filters by language and splits the ads into chunks |
 | `app/db.py` | Database tables, search and city filter |
 | `app/hybrid.py` | Keyword search (BM25) and merging it with the vector search |
+| `app/rerank.py` | Sorts the best results again with a cross-encoder |
 | `app/rag.py` | Builds the prompt and asks the language model |
 | `app/agent.py` | Alternative to `rag.py`: the model chooses which tools to use |
 | `app/match.py` | Ranks the jobs for a CV and explains each score |
@@ -174,10 +176,10 @@ With the final settings, four out of four test runs with different random seeds 
 
 | Measurement | Result |
 |---|---|
-| Expected ads in the top 3 search results | 23 of 27 (85%), vector search alone: 20 |
+| Expected ads in the top 3 search results | 24 of 27 (89%). Hybrid search without reranker: 23, vector search alone: 20 |
 | Expected ads in the top 5 search results | 25 of 27 (93%), vector search alone: 24 |
 | Expected ads in the top 10 search results | 27 of 27 (100%), as before |
-| Questions where the answer cites exactly the expected ads | 20 of 20 with hybrid search. Before, with vector search alone: 20 of 20 in three runs, 19 of 20 in a fourth |
+| Questions where the answer cites exactly the expected ads | 20 of 20 in German and in English. Earlier versions: 18 of 20 in English without the reranker; 19 or 20 of 20 in German with vector search alone (four runs) |
 | The same with reasoning off and temperature 0 | 18 of 20, in one run |
 | The same questions answered by the agent | 18 of 20, in both of two runs (vector search alone) |
 | CV profiles where the best job is ranked first | 10 of 10 |
@@ -188,6 +190,17 @@ In the fourth run, the model used up its token limit while reasoning about one q
 **Hybrid search.** The vector search compares meanings, so it can miss a rare exact word. For "Bei welcher Stelle arbeite ich mit Kubernetes?", the ad that names Kubernetes ranked only 7th. The search now also ranks the ads by keywords with BM25, which I wrote myself in `app/hybrid.py`, and merges both lists with reciprocal rank fusion. That ad is now 2nd, and the "Quereinsteiger" ad moved from 9th to 2nd. My first version merged the complete lists. Then an ad that contains none of the question's words fell from 2nd to 22nd, because ads that were average in both lists collected points twice. Merging only the top 10 of each list fixed that. The test has only 27 expected ads, so this shows a direction, not a precise gain.
 
 The effect is larger on the real ads. Three of the 110 ads mention Kubernetes. For "Stelle mit Kubernetes", the vector search alone ranked them 90th, 96th and 98th, so the model never saw them. With hybrid search, they are 2nd, 4th and 6th. The first result is still an unrelated sales job that the vector search ranks highest.
+
+**Reranker.** The embedding model turns the question and each ad into vectors separately. A cross-encoder (`cross-encoder/mmarco-mMiniLMv2-L12-H384-v1`, small and multilingual) reads the question and a passage together, so it can judge whether the passage really answers the question. That is too slow for all ads, so it sorts only the 20 best results of the hybrid search again, and the model gets the top 10. Each ad counts with its best passage.
+
+| Search, made-up ads | Top 3 | Top 5 | Top 10 |
+|---|---|---|---|
+| German questions, hybrid | 23 | 25 | 27 of 27 |
+| German questions, reranked | 24 | 25 | 27 of 27 |
+| English questions, hybrid | 19 | 21 | 26 of 27 |
+| English questions, reranked | 23 | 25 | 27 of 27 |
+
+It helps most with English questions about German ads, where the keyword search finds little. With the real ads, "Welche Stellen gibt es für Werkstudenten?" now has four Werkstudent jobs in the top 4 instead of one in the top 5. It isn't better everywhere: for "Stelle mit Kubernetes", a "Head of Finance" job moved up to 3rd place. On my CPU, the reranker takes 1.3 to 1.9 seconds for the 130 to 190 passages of 20 real ads, little compared with the language model.
 
 The run without reasoning shows that the test can detect a weaker setup. One of its two failures was the same home office question that had failed with the real ads.
 
@@ -215,11 +228,11 @@ docker compose run --rm app python -m app.evaluate --agent
 
 ## Online demo
 
-The demo is a static page, so it needs no server and costs nothing to host. `docs/search.js` does the search and the CV matching in the browser, with a compressed version of the same embedding model (a download of about 135 MB). A CV therefore never leaves the visitor's computer. With the evaluation data, the browser version ranks the ads in the same order as the Python version, for all 20 questions in German and in English.
+The demo is a static page, so it needs no server and costs nothing to host. `docs/search.js` does the search and the CV matching in the browser, with a compressed version of the same embedding model (a download of about 135 MB). A CV therefore never leaves the visitor's computer. The browser runs the hybrid search without the reranker, which would be another large download. Before the reranker was added, the browser version ranked the ads in the same order as the Python version, for all 20 questions in German and in English.
 
 The language model is too large for a browser, so the page shows recorded answers to the 20 evaluation questions, in German and in English. `app/export_demo.py` contains the English questions and records both versions.
 
-In German, all 20 answers cite exactly the expected ads. In English, 18 of 20 do. For "Are there trade jobs with a company car?", the electrician's ad wasn't among the 10 ads found, so the model said it found nothing. The ads are German, so the keyword search can't match English words such as "company car" with "Firmenwagen", and only the vector search works across both languages. In the other case, the model also named an apprenticeship for a graduate.
+All 20 recorded answers cite exactly the expected ads, in German and in English. Before the reranker, 2 English answers missed. For "Are there trade jobs with a company car?", the electrician's ad wasn't among the 10 ads found, so the model said it found nothing. The ads are German, so the keyword search can't match English words such as "company car" with "Firmenwagen". The reranker moved that ad from 11th to 7th place.
 
 Cities can be named in either language: a question about "Munich" finds ads in "München", and the other way round.
 

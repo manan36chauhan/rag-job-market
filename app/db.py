@@ -11,6 +11,7 @@ from pgvector.psycopg import register_vector
 
 from app.embeddings import embed
 from app.hybrid import bm25_ranking, fuse_rankings, keyword_text
+from app.rerank import CANDIDATES, rerank
 
 # One row per ad. The url is unique, so the same ad can't be stored twice.
 CREATE_JOBS = """
@@ -140,7 +141,8 @@ def search_jobs(
     limit: int = 5,
     locations: list[str] | None = None,
 ) -> list[tuple]:
-    """Return the ads that fit the question best, by meaning and by keywords.
+    """Return the ads that fit the question best, by meaning and by keywords,
+    with the best candidates sorted again by the reranker.
 
     Only ads with one of the given locations are searched. Without locations, a
     city named in the question is used, plus remote ads. Each row is
@@ -177,7 +179,12 @@ def search_jobs(
     ).fetchall()
     by_url = {ad[3]: ad for ad in ads}
     keyword = bm25_ranking({url: keyword_text(ad[0], ad[4]) for url, ad in by_url.items()}, question)
-    return [by_url[url] for url in fuse_rankings(list(by_url), keyword)[:limit]]
+    candidates = [by_url[url] for url in fuse_rankings(list(by_url), keyword)[:max(limit, CANDIDATES)]]
+    passages = conn.execute(
+        "SELECT url, content FROM chunks JOIN jobs ON jobs.id = chunks.job_id WHERE url = ANY(%s)",
+        ([ad[3] for ad in candidates],),
+    ).fetchall()
+    return rerank(question, candidates, passages)[:limit]
 
 
 # Searches the stored ads: python -m app.db "your question"
