@@ -106,10 +106,18 @@ def rank_jobs(
 
 
 def match_jobs(
-    conn: psycopg.Connection, profile: str, city: str = "", limit: int = 10
+    conn: psycopg.Connection, profile: str, city: str = "", limit: int = 10,
+    job_ids: list[int] | None = None,
 ) -> list[Match]:
-    """Return the stored jobs that fit the profile best."""
-    chunks = conn.execute("SELECT job_id, embedding FROM chunks").fetchall()
+    """Return the stored jobs that fit the profile best.
+
+    With job_ids, only those jobs are scored, for example the new ones.
+    """
+    chunks = conn.execute(
+        "SELECT job_id, embedding FROM chunks"
+        " WHERE %(ids)s::bigint[] IS NULL OR job_id = ANY(%(ids)s::bigint[])",
+        {"ids": job_ids},
+    ).fetchall()
     if not chunks or not profile.strip():
         return []
     similarities = profile_similarities(

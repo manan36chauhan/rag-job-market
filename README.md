@@ -57,6 +57,7 @@ flowchart LR
 | `app/web_search.py` | Searches the web with the Tavily API, used as a tool by the agent |
 | `app/apply.py` | Writes a cover letter draft for each job that fits a CV |
 | `app/send_application.py` | Sends one finished application by email, only after confirmation |
+| `app/digest.py` | Daily digest: loads new ads, matches them to a CV, writes drafts and emails you a summary |
 | `app/main.py` | Serves the web page and the API with FastAPI |
 | `app/static/index.html` | Web page in plain HTML, CSS and JavaScript |
 | `app/evaluate.py` | Measures the quality of the search and the answers |
@@ -163,12 +164,50 @@ docker compose run --rm -v "${PWD}/private:/code/private" app python -m app.send
 
 It refuses letters that still contain placeholders, more than one address and files that were already sent. It shows the complete email and sends only if you type `ja`, then notes the date and address in the file. The Arbeitnow ads contain no email addresses, so most applications go through the link in the ad instead.
 
+### Daily job digest
+
+`app/digest.py` connects the steps above into one automatic run. Every morning it:
+
+1. loads the newest ads from Arbeitnow,
+2. takes only the ads added since the last digest (it remembers the newest one in `private/digests/state.json`),
+3. scores them against your CV and keeps the 10 best above a minimum score of 0.35,
+4. writes cover letter drafts for the best 2,
+5. saves the digest in `private/digests/<date>.md` and emails it to **your own address**.
+
+Nothing is sent to a company. If the language model isn't running, the digest still arrives, without drafts. If sending fails, the next run reports the same ads again.
+
+Put your CV at `private/cv.pdf` (a text file or photo also works, then change the file name in `docker-compose.yml`). For the email, set `SMTP_USER` and `SMTP_PASSWORD` in `.env`, as for sending applications. Optional: `DIGEST_CITY=Potsdam` gives extra points to jobs there or remote, and `DIGEST_TO` sends the digest to another address of yours.
+
+```bash
+# Try it once, without email
+docker compose run --rm digest python -m app.digest private/cv.pdf
+
+# The scheduled version: with email
+docker compose run --rm digest
+```
+
+To run it every morning at 8:00, register it once with Windows Task Scheduler (in PowerShell; Docker Desktop has to be running at that time):
+
+```powershell
+schtasks /Create /TN "Job digest" /SC DAILY /ST 08:00 /TR "docker compose -f $PWD\docker-compose.yml run --rm digest"
+
+# Run it now, to check
+schtasks /Run /TN "Job digest"
+
+# Remove it again
+schtasks /Delete /TN "Job digest" /F
+```
+
+On Linux or macOS, a cron line does the same: `0 8 * * * cd /path/to/rag-job-market && docker compose run --rm digest`.
+
+With the sample CV, the first run on real ads took 32 seconds, including one draft, and listed 10 of 203 new ads. The second run right after it found no new ads and said so.
+
 ## Design decisions
 
 - **Search in chunks, answer from ads.** The embedding model reads only 128 tokens, far less than a typical ad. Each ad is therefore split into chunks that fit, and every chunk starts with the job title and location. The search compares chunks, but the language model receives the ad itself (up to 6,000 characters).
 - **Links come from the database.** The language model only cites numbers, so it can't invent a URL.
 - **"Nothing found" is a valid answer.** A similarity search always returns something, even for a question about jobs that aren't in the data. The prompt tells the model to say so when no ad fits.
-- **A person approves every application.** Nothing is applied for automatically: the model only writes drafts, and each email needs a confirmation. A language model can get facts wrong, and an application is sent under your name.
+- **A person approves every application.** Nothing is applied for automatically: the model only writes drafts, each email needs a confirmation, and the daily digest only emails you. A language model can get facts wrong, and an application is sent under your name.
 - **Postgres instead of a separate vector database.** Ads, chunks and vectors stay in one place, and the city filter is plain SQL.
 - **BM25 in Python, not in the database.** Postgres full-text search has no BM25 ranking, and an extension for it would need a different database image. With a few thousand ads, scoring them in Python is fast, and the same code is easy to copy to the browser demo.
 
@@ -265,7 +304,7 @@ docker compose run --rm -p 127.0.0.1:8080:8080 -v "${PWD}/docs:/code/docs" app p
 
 ## Tests
 
-The tests cover HTML cleaning, language detection, chunking, city detection, reading CVs from PDFs and images, the keyword search, CV matching, the agent loop, web search, application drafts, email sending, the API and whether the data of the online demo is up to date. They need neither the language model nor a database, and use fake versions of Tavily and the email server. GitHub runs them on every push to `main`, together with the evaluation.
+The tests cover HTML cleaning, language detection, chunking, city detection, reading CVs from PDFs and images, the keyword search, CV matching, the agent loop, web search, application drafts, email sending, the daily digest, the API and whether the data of the online demo is up to date. They need neither the language model nor a database, and use fake versions of Tavily and the email server. GitHub runs them on every push to `main`, together with the evaluation.
 
 ```bash
 docker compose run --rm tests
@@ -276,6 +315,7 @@ docker compose run --rm tests
 - **Long lists can be incomplete.** In that same test, nine ads in Berlin mentioned remote, mobile or home office work. Three of them ranked below the top 10 and never reached the model.
 - **Only cities are filtered**, not regions or countries. The data also includes German-language ads from Switzerland.
 - **Stored ads are never updated or removed**, so some may have expired.
+- **The skill check only knows about 40 skills.** If an ad asks for tools that aren't on the list, such as WebLogic or Ansible, the digest shows "fehlt: -" and the score is too high. The location counts for only 10%, so jobs in other cities can rank above jobs in your city.
 - **Answers take time.** In my tests, they took between 8 and 37 seconds.
 - **The evaluation is small and uses made-up ads.** It doesn't cover long ads that are split into several chunks, and it only checks which ads are cited, not every statement in the answer.
 - **Web search returns short passages,** not whole ads, and often a job board's list page instead of a single job.

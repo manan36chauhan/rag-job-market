@@ -97,6 +97,15 @@ def prepare_applications(profile: str, city: str = "", limit: int = JOBS_TO_PREP
             ).fetchone()[0]
             for match in matches
         }
+    return write_drafts(profile, matches, descriptions, folder, progress)
+
+
+def write_drafts(profile: str, matches: list[Match], descriptions: dict[str, str],
+                 folder: Path = OUTPUT_FOLDER, progress=lambda line: None) -> list[Path]:
+    """Write one draft file per job. descriptions maps each job's url to its ad text.
+
+    Also used by the daily digest (app/digest.py).
+    """
     folder.mkdir(parents=True, exist_ok=True)
     files = []
     for number, match in enumerate(matches, 1):

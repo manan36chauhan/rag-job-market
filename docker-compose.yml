@@ -47,6 +47,18 @@ services:
       - db
       - ollama
 
+  digest:
+    # The daily job digest (app/digest.py). Only starts with:
+    #   docker compose run --rm digest
+    # Windows Task Scheduler runs that every morning (see the README).
+    profiles: [digest]
+    # Same image, settings and .env as app. The port isn't used by "run".
+    extends: app
+    command: python -m app.digest private/cv.pdf --email
+    volumes:
+      # Your CV is read from here; the digests and drafts are written here.
+      - ./private:/code/private
+
   tests:
     # Only starts with: docker compose run --rm tests
     profiles: [tests]
