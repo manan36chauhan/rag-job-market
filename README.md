@@ -60,6 +60,8 @@ flowchart LR
 | `app/market.py` | Counts skills, places, career levels and new ads for the dashboard |
 | `app/fields.py` | Trains and tests a classifier that sorts ads into job fields |
 | `app/static/dashboard.js` | Draws the dashboard; shared with the online demo |
+| `app/static/theme.css` | Colors, layout and animations; shared with the online demo |
+| `app/static/ui.js` | Theme button, tabs and answers with their sources; shared with the online demo |
 | `app/digest.py` | Daily digest: loads new ads, matches them to a CV, writes drafts and emails you a summary |
 | `app/main.py` | Serves the web page and the API with FastAPI |
 | `app/static/index.html` | Web page in plain HTML, CSS and JavaScript |
@@ -94,6 +96,16 @@ docker compose run --rm app python -m app.rag "Gibt es Jobs mit Homeoffice in Be
 # Search results only, without the language model
 docker compose run --rm app python -m app.db "Stelle als Softwareentwickler"
 ```
+
+### The design
+
+The look comes from German road signs: the name stands on a yellow town sign, job ads carry a blue Autobahn number, and web pages a yellow Bundesstraße number. While the model works, the lane markings of a road move on. `app/static/theme.css` and `app/static/ui.js` are shared with the online demo; after changing them, run `python -m app.export_demo --only-files`.
+
+- Light and dark follow the system, or the button at the top.
+- A long answer can be cancelled, a failed request repeated, and an answer copied. Cancelling only stops the waiting: the model still finishes the answer in the background.
+- Each tab has its own address, such as `?tab=market`.
+- The page opens without contacting other servers, so it uses fonts that are already installed. A test checks this.
+- Animations are off for people who switched them off in their system.
 
 ### Match a CV
 
@@ -366,6 +378,9 @@ docker compose run --rm -v "${PWD}/docs:/code/docs" app python -m app.export_dem
 
 # Keep the recorded answers, including the web search, and update only the rest
 docker compose run --rm -v "${PWD}/docs:/code/docs" app python -m app.export_demo --keep-answers
+
+# Copy only the look and the scripts (takes seconds)
+docker compose run --rm -v "${PWD}/docs:/code/docs" app python -m app.export_demo --only-files
 
 # Open the demo locally at http://127.0.0.1:8080
 docker compose run --rm -p 127.0.0.1:8080:8080 -v "${PWD}/docs:/code/docs" app python -m http.server 8080 -d docs

@@ -24,9 +24,9 @@ from app.rag import NO_ANSWERS, answer
 from app.web_search import WebResult
 
 OUTPUT = Path("docs/demo-data.json")
-# The charts of the dashboard, shared by the web page and the demo.
-DASHBOARD = Path("app/static/dashboard.js")
-DASHBOARD_COPY = Path("docs/dashboard.js")
+# The look, the scripts and the charts, shared by the web page and the demo.
+SHARED = Path("app/static")
+SHARED_FILES = ["dashboard.js", "favicon.svg", "theme.css", "ui.js"]
 
 # Made-up web pages and questions for the web search examples. The demo shows no
 # real search results: the key must stay private, and like the ads, the pages
@@ -63,6 +63,11 @@ QUESTIONS_EN = {
     "Gibt es Stellen als Rechtsanwalt?": "Are there jobs as a lawyer?",
     "Gibt es Stellen für Tierärzte?": "Are there jobs for vets?",
 }
+
+
+def copy_shared_files() -> None:
+    for name in SHARED_FILES:
+        (OUTPUT.parent / name).write_text((SHARED / name).read_text("utf-8"), encoding="utf-8")
 
 
 def export_settings() -> dict:
@@ -188,8 +193,12 @@ def record_web_answers(language: str) -> list[dict]:
     return recorded
 
 
-# Usage: python -m app.export_demo [--keep-answers]
+# Usage: python -m app.export_demo [--keep-answers | --only-files]
 if __name__ == "__main__":
+    if "--only-files" in sys.argv:  # after a change to the look or the scripts
+        copy_shared_files()
+        print("Copied " + ", ".join(SHARED_FILES))
+        sys.exit()
     if "--keep-answers" in sys.argv:
         old = json.loads(OUTPUT.read_text(encoding="utf-8"))
         recorded_on, answers = old["recordedOn"], old["answers"]
@@ -214,6 +223,6 @@ if __name__ == "__main__":
         "market": {**market_stats(DATA["ads"]), **field_stats(list(zip(
             [f"{ad['title']}\n{ad['description']}" for ad in ads], ad_vectors(ads))))},
     }
-    DASHBOARD_COPY.write_text(DASHBOARD.read_text("utf-8"), encoding="utf-8")
+    copy_shared_files()
     OUTPUT.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
     print(f"Saved {OUTPUT} ({OUTPUT.stat().st_size / 1000:.0f} kB)")

@@ -1,10 +1,11 @@
 """Checks that the online demo uses the same data and settings as the project."""
 
 import json
+import re
 
 from app.evaluate import DATA
-from app.export_demo import (DASHBOARD, DASHBOARD_COPY, OUTPUT, QUESTIONS_EN, WEB_DATA,
-                             export_settings, web_problem)
+from app.export_demo import (OUTPUT, QUESTIONS_EN, SHARED, SHARED_FILES, WEB_DATA, export_settings,
+                             web_problem)
 from app.market import market_stats
 from app.rag import NO_ANSWERS
 from app.web_search import WebResult
@@ -38,8 +39,17 @@ def test_market_numbers_are_up_to_date():
     assert counted == json.loads(json.dumps(market_stats(DATA["ads"])))
 
 
-def test_demo_uses_the_same_charts_as_the_web_page():
-    assert DASHBOARD_COPY.read_text("utf-8") == DASHBOARD.read_text("utf-8")
+def test_demo_uses_the_same_look_and_scripts_as_the_web_page():
+    for name in SHARED_FILES:
+        assert (OUTPUT.parent / name).read_text("utf-8") == (SHARED / name).read_text("utf-8"), name
+
+
+def test_pages_load_nothing_from_other_servers():
+    # Fonts or styles from elsewhere would send visitors' addresses there
+    # as soon as the page opens. The demo loads its model only after a click.
+    for page in (SHARED / "index.html", OUTPUT.parent / "index.html", SHARED / "theme.css"):
+        text = page.read_text("utf-8")
+        assert not re.search(r"""(?:<link[^>]*href|src|@import|url\()\W{0,3}https?:""", text), page
 
 
 def test_web_examples_are_made_up_and_good():

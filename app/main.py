@@ -80,12 +80,6 @@ def index() -> FileResponse:
     return FileResponse(INDEX_PAGE)
 
 
-@app.get("/dashboard.js", include_in_schema=False)
-def dashboard_script() -> FileResponse:
-    """The charts of the dashboard, shared with the online demo."""
-    return FileResponse(STATIC / "dashboard.js", media_type="text/javascript")
-
-
 class MarketStats(BaseModel):
     """Numbers about the stored ads. Lists are [name, number of ads], largest first."""
 
@@ -204,3 +198,20 @@ def ask(request: AskRequest) -> AskResponse:
         web_pages=[WebPage(number=number, title=page.title, url=page.url)
                    for number, page in enumerate(pages, 1)],
     )
+
+
+# The files the page loads, shared with the online demo. Only these are served.
+SHARED_FILES = {
+    "dashboard.js": "text/javascript",
+    "ui.js": "text/javascript",
+    "theme.css": "text/css",
+    "favicon.svg": "image/svg+xml",
+}
+
+
+@app.get("/{name}", include_in_schema=False)
+def shared_file(name: str) -> FileResponse:
+    """The look and the scripts of the page."""
+    if name not in SHARED_FILES:
+        raise HTTPException(404, "Not found")
+    return FileResponse(STATIC / name, media_type=SHARED_FILES[name])

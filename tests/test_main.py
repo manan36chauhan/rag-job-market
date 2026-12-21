@@ -138,8 +138,19 @@ def test_market_without_database_says_so(monkeypatch):
     assert response.status_code == 503 and "connection" not in response.text
 
 
-def test_dashboard_script_is_served():
-    response = client.get("/dashboard.js")
+@pytest.mark.parametrize(("name", "kind", "content"), [
+    ("dashboard.js", "text/javascript", "export function renderDashboard"),
+    ("ui.js", "text/javascript", "export function showAnswer"),
+    ("theme.css", "text/css", "--accent"),
+    ("favicon.svg", "image/svg+xml", "<svg"),
+])
+def test_shared_files_are_served(name, kind, content):
+    response = client.get(f"/{name}")
     assert response.status_code == 200
-    assert response.headers["content-type"].startswith("text/javascript")
-    assert "export function renderDashboard" in response.text
+    assert response.headers["content-type"].startswith(kind)
+    assert content in response.text
+
+
+@pytest.mark.parametrize("path", ["/main.py", "/index.html", "/..%2Fmain.py", "/.env"])
+def test_other_files_are_not_served(path):
+    assert client.get(path).status_code == 404

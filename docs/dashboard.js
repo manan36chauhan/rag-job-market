@@ -65,7 +65,7 @@ const TEXT = {
     f1Tip: (name, f1, count) => `${name}: F1 ${f1}, ${count} Anzeigen im Test`,
     confusion: "Wo es sich irrt",
     confusionHint: "Zeilen: Feld laut Kategorien der Anzeige. Spalten: vom Modell gewählt. "
-      + "Die Diagonale ist richtig. Je dunkler, desto größer der Anteil der Zeile.",
+      + "Die Diagonale ist richtig. Je kräftiger die Farbe, desto größer der Anteil der Zeile.",
     corner: "Kategorie ↓ Modell →",
     shortNames: { it: "IT", marketing: "Marketing", sales: "Vertrieb", management: "Management",
       finance: "Finanzen", engineering: "Technik", hr: "Personal" },
@@ -131,7 +131,7 @@ const TEXT = {
     f1Tip: (name, f1, count) => `${name}: F1 ${f1}, ${count} ads in the test`,
     confusion: "Where it goes wrong",
     confusionHint: "Rows: field from the ad's categories. Columns: chosen by the model. "
-      + "The diagonal is right. The darker, the larger the share of the row.",
+      + "The diagonal is right. The stronger the color, the larger the share of the row.",
     corner: "Category ↓ Model →",
     shortNames: { it: "IT", marketing: "Marketing", sales: "Sales", management: "Management",
       finance: "Finance", engineering: "Engineering", hr: "HR" },
@@ -144,7 +144,7 @@ const TEXT = {
 // Bars: one series, so one color. Checked for contrast and lightness against
 // the white and the dark surface of the pages.
 const STYLE = `
-  .dashboard { --bar: light-dark(#0f7f5c, #3fb58d); --grid: light-dark(#e3e8e6, #2c3532); }
+  .dashboard { --bar: light-dark(#1f66c2, #5b9bef); --grid: light-dark(#e3e8ed, #2a333d); }
   .dashboard h2 { margin: 0 0 .25rem; }
   .dashboard .source { margin: 0 0 1rem; color: var(--muted); font-size: .925rem; }
   .dashboard .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); gap: .75rem; margin-bottom: 1.5rem; }
@@ -202,6 +202,11 @@ const STYLE = `
   .dashboard .matrix td.right { font-weight: 600; }
   .dashboard .matrix td:hover, .dashboard .matrix td:focus { outline: 2px solid var(--text); outline-offset: -2px; }
   .dashboard .worst { margin: .75rem 0 0; font-size: .875rem; }
+  /* The bars grow once when the charts appear */
+  .dashboard .bar { transform-origin: left; animation: bar-grow .5s cubic-bezier(.2, .8, .3, 1) backwards; }
+  .dashboard .column { transform-origin: bottom; animation: column-grow .5s cubic-bezier(.2, .8, .3, 1) backwards; }
+  @keyframes bar-grow { from { transform: scaleX(0); } }
+  @keyframes column-grow { from { transform: scaleY(0); } }
   .dashboard .tip { position: fixed; z-index: 10; max-width: 18rem; padding: .35rem .6rem; border: 1px solid var(--line);
     border-radius: 6px; background: var(--surface); color: var(--text); font-size: .825rem; pointer-events: none;
     box-shadow: 0 2px 8px rgb(0 0 0 / .15); }

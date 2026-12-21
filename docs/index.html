@@ -4,163 +4,40 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="Demo: Fragen an deutsche Stellenanzeigen, semantische Suche und Lebenslauf-Abgleich im Browser">
+<meta property="og:title" content="Grab It in Germany">
+<meta property="og:description" content="Fragen an deutsche Stellenanzeigen, Suche und Lebenslauf-Abgleich im Browser">
+<meta property="og:type" content="website">
 <title>Grab It in Germany: Demo</title>
-<style>
-  :root {
-    color-scheme: light dark;
-    --page: light-dark(#f4f6f5, #141817);
-    --surface: light-dark(#ffffff, #1d2321);
-    --text: light-dark(#1b2421, #e7ecea);
-    --muted: light-dark(#5a6762, #9eaaa5);
-    --line: light-dark(#d5dcd9, #35403c);
-    --accent: light-dark(#0b6b50, #6cd0ae);
-    --on-accent: light-dark(#ffffff, #0d1f19);
-    --error: light-dark(#a32b1d, #ff9d8f);
-  }
-  * { box-sizing: border-box; }
-  body {
-    margin: 0;
-    background: var(--page);
-    color: var(--text);
-    font: 1rem/1.55 "Segoe UI", system-ui, sans-serif;
-  }
-  main, footer { max-width: 46rem; margin: 0 auto; padding: 0 1rem; }
-  main { padding-top: 1rem; }
-  .languages { display: flex; justify-content: flex-end; gap: .25rem; margin-bottom: 1.25rem; }
-  .languages button {
-    padding: .2rem .6rem;
-    border: 1px solid var(--line);
-    border-radius: 6px;
-    background: none;
-    color: var(--muted);
-    font: inherit;
-    font-size: .875rem;
-  }
-  .languages button[aria-pressed="true"] { border-color: var(--accent); color: var(--text); font-weight: 600; }
-  h1 { margin: 0 0 .25rem; font-size: 1.75rem; line-height: 1.2; text-wrap: balance; }
-  h2 { margin: 2rem 0 .75rem; font-size: 1.05rem; }
-  .intro { margin: 0 0 1.5rem; color: var(--muted); }
-  a { color: var(--accent); }
-  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-
-  .notice { margin: 0 0 1.5rem; padding: .75rem 1rem; border-left: 3px solid var(--accent); background: var(--surface); font-size: .925rem; }
-  .modes { display: flex; flex-wrap: wrap; column-gap: 1.25rem; margin-bottom: 1.25rem; border-bottom: 1px solid var(--line); }
-  .modes button {
-    margin-bottom: -1px;
-    padding: .5rem 0;
-    border: 0;
-    border-bottom: 3px solid transparent;
-    border-radius: 0;
-    background: none;
-    color: var(--muted);
-  }
-  .modes button[aria-pressed="true"] { border-color: var(--accent); color: var(--text); font-weight: 600; }
-
-  form { display: flex; gap: .5rem; }
-  input, textarea, button { font: inherit; border-radius: 6px; }
-  .stacked { flex-wrap: wrap; }
-  .stacked label { flex-basis: 100%; font-weight: 600; }
-  .stacked textarea { flex-basis: 100%; min-height: 11rem; resize: vertical; }
-  .hint { margin: .75rem 0 0; color: var(--muted); font-size: .875rem; }
-  .upload { display: flex; flex-basis: 100%; flex-wrap: wrap; gap: .25rem .75rem; align-items: center; }
-  form .upload button {
-    padding: .4rem .9rem;
-    border: 1px solid var(--line);
-    background: none;
-    color: var(--text);
-    font-weight: 400;
-  }
-  .upload .hint { margin: 0; }
-  input, textarea {
-    flex: 1;
-    min-width: 0;
-    padding: .7rem .85rem;
-    border: 1px solid var(--line);
-    background: var(--surface);
-    color: var(--text);
-  }
-  button { cursor: pointer; }
-  button:disabled { cursor: default; opacity: .6; }
-  form button {
-    padding: .7rem 1.25rem;
-    border: 0;
-    background: var(--accent);
-    color: var(--on-accent);
-    font-weight: 600;
-  }
-  #result-hint { margin-bottom: .75rem; }
-  .examples { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .75rem; }
-  .examples button {
-    padding: .3rem .7rem;
-    border: 1px solid var(--line);
-    background: none;
-    color: var(--text);
-    font-size: .875rem;
-    text-align: left;
-  }
-  .examples button:hover:enabled { border-color: var(--accent); }
-
-  #status { margin: 1.5rem 0 0; color: var(--muted); font-variant-numeric: tabular-nums; }
-  #status:empty { display: none; }
-  #status.error { color: var(--error); }
-
-  #answer {
-    padding: 1rem 1.25rem;
-    border: 1px solid var(--line);
-    border-radius: 8px;
-    background: var(--surface);
-    overflow-wrap: anywhere;
-  }
-  #answer p, #answer ul { margin: 0 0 .75rem; }
-  #answer > :last-child { margin-bottom: 0; }
-  #answer ul { padding-left: 1.2rem; }
-  #answer li + li { margin-top: .35rem; }
-  #steps { margin: 0 0 1rem; padding-left: 1.4rem; font-size: .925rem; }
-  #steps code { overflow-wrap: anywhere; color: var(--muted); }
-
-  .ads { margin: 0; padding: 0; list-style: none; }
-  .ads li { display: flex; gap: .85rem; padding: .75rem 0; border-top: 1px solid var(--line); }
-  .ads .number { min-width: 1.6rem; color: var(--muted); font-variant-numeric: tabular-nums; }
-  .ads .title { font-weight: 600; overflow-wrap: anywhere; }
-  .ads .place { color: var(--muted); font-size: .925rem; }
-  .ads .score { min-width: 2.6rem; font-size: 1.25rem; font-weight: 600; font-variant-numeric: tabular-nums; }
-  .ads .reason { font-size: .925rem; }
-  .ads details { margin-top: .25rem; font-size: .925rem; }
-  .ads details p { margin: .35rem 0 0; white-space: pre-line; }
-  .more { margin-top: .75rem; }
-  summary { cursor: pointer; color: var(--muted); }
-
-  .local { margin-top: 3.5rem; padding-top: .5rem; border-top: 1px solid var(--line); }
-  .local h2 { margin-top: 1rem; }
-  .local ul { margin: .75rem 0; padding-left: 1.2rem; }
-  .local li + li { margin-top: .4rem; }
-  .local pre {
-    margin: .75rem 0 0;
-    padding: 1rem 1.25rem;
-    border: 1px solid var(--line);
-    border-radius: 8px;
-    background: var(--surface);
-    font: .825rem/1.5 ui-monospace, Consolas, monospace;
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
-  }
-  .local blockquote { margin: .5rem 0 0; color: var(--muted); font-size: .925rem; }
-
-  footer { margin-top: 3rem; padding-bottom: 2rem; color: var(--muted); font-size: .875rem; }
-  [hidden] { display: none; }
-</style>
+<meta name="theme-color" content="#ffcc00">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="theme.css">
+<!-- Before anything is drawn, so that the page doesn't flash in the wrong theme -->
+<script>
+  const savedTheme = localStorage.getItem("theme");
+  if (savedTheme) document.documentElement.dataset.theme = savedTheme;
+</script>
 </head>
 <body>
+<a class="skip" href="#modes" data-text="skip"></a>
 <main>
   <!-- The page's text is in TEXT below. data-text and the other data- attributes
        name the entry that fills each element. -->
-  <div class="languages" id="languages">
-    <button type="button" data-language="de" lang="de">Deutsch</button>
-    <button type="button" data-language="en" lang="en">English</button>
+  <div class="topbar">
+    <div class="languages" id="languages">
+      <button type="button" data-language="de" lang="de">Deutsch</button>
+      <button type="button" data-language="en" lang="en">English</button>
+    </div>
+    <button type="button" id="theme"></button>
   </div>
-  <h1 data-text="title"></h1>
-  <p class="intro"><span data-text="introStart"></span>
-    <a href="https://github.com/manan36chauhan/rag-job-market" data-text="introLink"></a><span data-text="introEnd"></span></p>
+  <noscript>Diese Seite braucht JavaScript. / This page needs JavaScript.</noscript>
+  <div class="hero">
+    <div class="sign">
+      <h1 data-text="title"></h1>
+      <p data-text="signLine"></p>
+    </div>
+    <p class="intro"><span data-text="introStart"></span>
+      <a href="https://github.com/manan36chauhan/rag-job-market" data-text="introLink"></a><span data-text="introEnd"></span></p>
+  </div>
   <p class="notice" data-text="notice"></p>
 
   <div class="modes" id="modes">
@@ -214,12 +91,21 @@
   <!-- Filled by dashboard.js, the same charts as on the project's web page -->
   <div id="market-mode" hidden></div>
 
-  <p id="status" role="status"></p>
+  <!-- The seconds are outside of the status, or a screen reader would read
+       them out every second. -->
+  <div class="activity">
+    <div class="road" aria-hidden="true"></div>
+    <span id="status" role="status"></span>
+    <span id="elapsed" aria-hidden="true"></span>
+  </div>
 
   <section id="result" hidden>
     <h2 id="result-title" tabindex="-1"></h2>
     <ol id="steps" hidden></ol>
-    <div id="answer"></div>
+    <div class="answer-box">
+      <div id="answer" hidden></div>
+      <button type="button" class="quiet" id="copy" data-text="copy"></button>
+    </div>
     <p class="hint" id="result-hint"></p>
     <ul class="ads" id="ads"></ul>
   </section>
@@ -244,6 +130,8 @@
 import { ads, answers, exampleDigest, loadModel, market, matchJobs, profiles, recordedOn, searchAds, web } from "./search.js";
 import { CVReadError, readCv } from "./cv-reader.js";
 import { renderDashboard } from "./dashboard.js";
+import { citationsIn, copy, element, fillList, markTab, moveLine, scoreBadge, setUpTheme, showAnswer,
+         sourceItem, tabFromAddress } from "./ui.js";
 
 const $ = (id) => document.getElementById(id);
 
@@ -252,6 +140,11 @@ const $ = (id) => document.getElementById(id);
 const TEXT = {
   de: {
     title: "Grab It in Germany",
+    skip: "Zum Inhalt",
+    signLine: "Stellenmarkt Deutschland",
+    theme: (name) => `Farben: ${{ system: "wie im System", light: "hell", dark: "dunkel" }[name]}`,
+    copy: "Antwort kopieren",
+    copied: "Kopiert",
     introStart: "Fragen an den deutschen Stellenmarkt: Stelle Fragen zu Stellenanzeigen, durchsuche sie oder gleiche sie mit einem Lebenslauf ab. Das ist eine Demo meines Projekts, der Code ist ",
     introLink: "auf GitHub",
     introEnd: ".",
@@ -324,6 +217,11 @@ const TEXT = {
   },
   en: {
     title: "Grab It in Germany",
+    skip: "Skip to content",
+    signLine: "The German job market",
+    theme: (name) => `Colors: ${{ system: "same as system", light: "light", dark: "dark" }[name]}`,
+    copy: "Copy the answer",
+    copied: "Copied",
     introStart: "Ask the German job market: ask questions about job ads, search them, or match them with a CV. This is a demo of my project; the code is ",
     introLink: "on GitHub",
     introEnd: ".",
@@ -400,6 +298,7 @@ const TEXT = {
 let language = localStorage.getItem("language")
   ?? (navigator.language.startsWith("de") ? "de" : "en");
 const t = (key) => TEXT[language][key];
+let showTheme = () => {};
 
 function setLanguage(chosen) {
   language = chosen;
@@ -411,6 +310,8 @@ function setLanguage(chosen) {
   for (const button of $("languages").children) {
     button.setAttribute("aria-pressed", button.dataset.language === chosen);
   }
+  showTheme();
+  moveLine($("modes"));  // the tabs have other widths in the other language
   showQuestions();
   showWebQuestions();
   showLocal();
@@ -419,75 +320,22 @@ function setLanguage(chosen) {
   clearResult();
 }
 
-// [1] names an ad, [W1] a web page.
-const CITATION = /\[(W?\d+(?:\s*,\s*W?\d+)*)\]/g;
-const citations = (answer) => new Set(
-  [...answer.matchAll(CITATION)].flatMap((match) => match[1].split(",").map((name) => name.trim())));
-
-// All text is added with textContent, never as HTML. The ads and the answer
-// come from outside, so they must not be able to insert code into the page.
-function element(tag, text = "", className = "") {
-  const node = document.createElement(tag);
-  node.textContent = text;
-  if (className) node.className = className;
-  return node;
-}
-
-// Adds one line of the answer: **bold** text, and [1] or [W1] as a link to
-// its source. "numbers" are the sources listed below the answer.
-function addLine(parent, line, numbers) {
-  for (const part of line.split(/(\*\*.+?\*\*|\[W?\d+(?:\s*,\s*W?\d+)*\])/)) {
-    if (/^\*\*.+\*\*$/.test(part)) {
-      addLine(parent.appendChild(element("strong")), part.slice(2, -2), numbers);
-    } else if (/^\[W?\d/.test(part)) {
-      parent.append("[");
-      part.slice(1, -1).split(",").map((name) => name.trim()).forEach((number, index) => {
-        if (index) parent.append(", ");
-        if (!numbers.has(number)) return parent.append(number);
-        const link = element("a", number);
-        link.href = `#ad-${number}`;
-        parent.append(link);
-      });
-      parent.append("]");
-    } else {
-      parent.append(part);
-    }
-  }
-}
-
-// Turns the answer into paragraphs and lists.
-function showAnswer(text, numbers) {
-  $("answer").replaceChildren();
-  let list = null;
-  for (const line of text.split("\n").map((line) => line.trim()).filter(Boolean)) {
-    const bullet = line.match(/^[-*•]\s+(.*)/);
-    if (bullet) {
-      list ??= $("answer").appendChild(element("ul"));
-      addLine(list.appendChild(element("li")), bullet[1], numbers);
-    } else {
-      list = null;
-      addLine($("answer").appendChild(element("p")), line, numbers);
-    }
-  }
-}
-
-// One entry of a list. "label" is the ad's number, rank or score.
-function adItem(ad, label, className, reasons = []) {
-  const item = element("li");
+// An ad: title, company, place, and its text to unfold.
+function adText(ad, reasons = []) {
   const text = element("div");
   text.append(element("div", ad.title, "title"), element("div", `${ad.company}, ${ad.location}`, "place"));
   for (const reason of reasons.filter(Boolean)) text.append(element("div", reason, "reason"));
   const details = text.appendChild(element("details"));
   details.append(element("summary", t("readAd")), element("p", ad.description));
-  item.append(element("span", label, className), text);
-  return item;
+  return text;
 }
 
 function showResult(title, hint, items) {
   $("result-title").textContent = title;
   $("result-hint").textContent = hint;
-  $("ads").replaceChildren(...items);
+  fillList($("ads"), items);
   $("result").hidden = false;
+  $("result-title").focus({ preventScroll: true });
 }
 
 function clearResult() {
@@ -503,7 +351,7 @@ function clearResult() {
 function showLocal() {
   $("local-features").replaceChildren(...t("localFeatures").map(([name, text]) => {
     const item = element("li");
-    item.append(element("strong", name), `: ${text}`);
+    item.append(element("strong", name), element("span", text));
     return item;
   }));
   $("digest-intro").textContent = t("digestIntro")(ads.length);
@@ -514,25 +362,27 @@ function showLocal() {
 // ---------- Recorded answers ----------
 
 // The cited ads, in the order of their numbers.
-function citedAds(cited, ids) {
-  return ids.map((id, index) => [String(index + 1), ads.find((ad) => ad.id === id)])
-    .filter(([number]) => cited.has(number))
-    .map(([number, ad]) => {
-      const item = adItem(ad, number, "number");
-      item.id = `ad-${number}`;
-      return item;
-    });
+const citedAds = (cited, ids) => ids
+  .map((id, index) => [String(index + 1), ads.find((ad) => ad.id === id)])
+  .filter(([number]) => cited.has(number))
+  .map(([number, ad]) => sourceItem(number, adText(ad)));
+
+let shownAnswer = "";  // for the copy button
+
+function showAnswerWith(answer, items) {
+  shownAnswer = answer;
+  showAnswer($("answer"), answer, new Set(items.map((item) => item.id.replace("source-", ""))));
+  $("answer").hidden = false;
 }
 
 function showRecorded({ question, answer, ads: ids }) {
   clearResult();
-  const cited = citations(answer);
-  const items = citedAds(cited, ids);
-  showAnswer(answer, new Set([...cited].filter((number) => ids[number - 1])));
-  $("answer").hidden = false;
+  const items = citedAds(citationsIn(answer), ids);
+  showAnswerWith(answer, items);
   showResult(question, t(items.length ? "cited" : "noneCited")(ids.length), items);
-  $("result-title").focus();
 }
+
+$("copy").addEventListener("click", () => copy($("copy"), shownAnswer, t("copied")));
 
 // The questions shown first, by their place in the list. The others are under
 // "Weitere Fragen". Both languages have the same questions in the same order.
@@ -555,20 +405,17 @@ function showQuestions() {
 
 // A made-up web page. Its address leads nowhere, so it is shown as text.
 function pageItem(page, name) {
-  const item = element("li");
-  item.id = `ad-${name}`;
   const text = element("div");
   text.append(element("div", page.title, "title"), element("div", new URL(page.url).hostname, "place"));
   const details = text.appendChild(element("details"));
   details.append(element("summary", t("readPage")), element("p", page.text));
-  item.append(element("span", name, "number"), text);
-  return item;
+  return sourceItem(name, text);
 }
 
 function showWebAnswer({ question, answer, steps, ads: ids, pages }) {
   clearResult();
   // Each step looks like search_web({"query": "..."}).
-  $("steps").replaceChildren(...steps.map((step) => {
+  fillList($("steps"), steps.map((step) => {
     const [, tool, input] = step.match(/^(\w+)\((.*)\)$/s);
     const values = Object.values(JSON.parse(input)).filter((value) => typeof value !== "boolean");
     const item = element("li", `${t("tools")[tool] ?? tool}${values.length ? ": " : ""}`);
@@ -576,13 +423,11 @@ function showWebAnswer({ question, answer, steps, ads: ids, pages }) {
     return item;
   }));
   $("steps").hidden = steps.length === 0;
-  const cited = citations(answer);
+  const cited = citationsIn(answer);
   const items = [...citedAds(cited, ids), ...pages.map((page, index) => [page, `W${index + 1}`])
     .filter(([, name]) => cited.has(name)).map(([page, name]) => pageItem(page, name))];
-  showAnswer(answer, new Set(items.map((item) => item.id.slice(3))));
-  $("answer").hidden = false;
+  showAnswerWith(answer, items);
   showResult(question, t(items.length ? "webCited" : "webNone"), items);
-  $("result-title").focus();
 }
 
 function showWebQuestions() {
@@ -598,11 +443,15 @@ function showWebQuestions() {
 
 // ---------- Live search and CV matching ----------
 
+function setBusy(busy) {
+  document.body.classList.toggle("busy", busy);
+  document.querySelectorAll("button:not(#theme)").forEach((button) => { button.disabled = busy; });
+}
+
 // Loads the model if needed, runs the work and shows progress or an error.
 async function run(work) {
   clearResult();
-  const buttons = document.querySelectorAll("button");
-  buttons.forEach((button) => { button.disabled = true; });
+  setBusy(true);
   $("status").textContent = t("loading");
   try {
     await loadModel((megabytes) => {
@@ -616,7 +465,7 @@ async function run(work) {
     $("status").className = "error";
     $("status").textContent = t("failed");
   } finally {
-    buttons.forEach((button) => { button.disabled = false; });
+    setBusy(false);
   }
 }
 
@@ -625,7 +474,7 @@ $("search-form").addEventListener("submit", (event) => {
   run(async () => {
     const results = await searchAds($("query").value.trim());
     showResult(t("searchTitle"), t("searchResultHint"),
-      results.map(({ ad }, index) => adItem(ad, index + 1, "number")));
+      results.map(({ ad }, index) => sourceItem(index + 1, adText(ad))));
   });
 });
 
@@ -634,12 +483,15 @@ $("match-form").addEventListener("submit", (event) => {
   run(async () => {
     const matches = await matchJobs($("profile").value.trim(), $("city").value.trim());
     showResult(t("matches"), t("scoreHint"),
-      matches.map(({ ad, score, shared, missing, locationFits }) =>
-        adItem(ad, Math.round(score * 100), "score", [
+      matches.map(({ ad, score, shared, missing, locationFits }) => {
+        const item = element("li");
+        item.append(scoreBadge(Math.round(score * 100)), adText(ad, [
           shared.length && `${t("shared")}: ${shared.join(", ")}`,
           missing.length && `${t("missing")}: ${missing.join(", ")}`,
           locationFits && t("locationFits"),
-        ])));
+        ]));
+        return item;
+      }));
   });
 });
 
@@ -650,8 +502,7 @@ $("cv-file").addEventListener("change", async () => {
   const file = $("cv-file").files[0];
   if (!file) return;
   clearResult();
-  const buttons = document.querySelectorAll("button");
-  buttons.forEach((button) => { button.disabled = true; });
+  setBusy(true);
   $("status").textContent = t("readingPdf");
   try {
     $("profile").value = await readCv(file, (stage, share) => {
@@ -664,7 +515,7 @@ $("cv-file").addEventListener("change", async () => {
     $("status").className = "error";
     $("status").textContent = error instanceof CVReadError ? t(error.message) : t("failed");
   } finally {
-    buttons.forEach((button) => { button.disabled = false; });
+    setBusy(false);
     $("cv-file").value = "";  // the same file can be chosen again
   }
 });
@@ -674,19 +525,28 @@ $("example-profile").addEventListener("click", () => {
   $("city").value = profiles[0].city;
 });
 
-$("modes").addEventListener("click", (event) => {
-  const { mode } = event.target.dataset;
-  if (!mode) return;
-  for (const button of $("modes").children) button.setAttribute("aria-pressed", button === event.target);
+function selectMode(mode) {
+  markTab($("modes"), mode);
   for (const name of ["ask", "web", "search", "match", "market"]) $(`${name}-mode`).hidden = name !== mode;
   clearResult();
   if (mode === "market") renderDashboard($("market-mode"), market, language);
+}
+
+$("modes").addEventListener("click", (event) => {
+  if (event.target.dataset.mode) selectMode(event.target.dataset.mode);
 });
 
 $("languages").addEventListener("click", (event) => {
   if (event.target.dataset.language) setLanguage(event.target.dataset.language);
 });
+
+// ---------- Start ----------
+
+showTheme = setUpTheme($("theme"), (name) => t("theme")(name));
 setLanguage(language);
+selectMode(tabFromAddress([...$("modes").children].map((button) => button.dataset.mode), "ask"));
+// The line under the tabs has to follow when their size changes.
+new ResizeObserver(() => moveLine($("modes"))).observe($("modes"));
 </script>
 </body>
 </html>

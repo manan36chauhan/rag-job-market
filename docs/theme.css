@@ -1,0 +1,305 @@
+/* The look of the web page and of the online demo. app/export_demo.py copies
+   this file to docs/, so both pages always look the same.
+
+   The idea: German road signs. The name stands on a yellow town sign, job ads
+   carry a blue Autobahn number and web pages a yellow Bundesstrasse number.
+
+   No fonts are loaded from other servers, which keeps visitors' addresses
+   private. Bahnschrift (Windows) and DIN Alternate (Apple) are the sign
+   lettering that is already installed; other systems use their normal font. */
+
+/* ---------- Colors ---------- */
+:root {
+  color-scheme: light dark;
+  --page: light-dark(#eef1f4, #12161b);
+  --surface: light-dark(#ffffff, #1b2128);
+  --text: light-dark(#14181d, #e8edf2);
+  --muted: light-dark(#52606d, #9ba8b5);
+  --line: light-dark(#cfd7df, #343e49);
+  --accent: light-dark(#0a4c9e, #8ab8ff);
+  --on-accent: light-dark(#ffffff, #0b1a2e);
+  --shield: light-dark(#0a4c9e, #1f62bd);
+  --error: light-dark(#a32b1d, #ff9d8f);
+  --sign: #ffcc00;
+  --ink: #14181d;
+  --road: light-dark(#3a434d, #262e37);
+  --display: Bahnschrift, "DIN Alternate", "Segoe UI", system-ui, sans-serif;
+}
+/* The choice of the theme button. Without it, the system decides. */
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
+
+/* ---------- Basics ---------- */
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--text);
+  font: 1rem/1.6 "Segoe UI", system-ui, sans-serif;
+}
+main, footer { max-width: 54rem; margin: 0 auto; padding: 0 1.25rem; }
+main { padding-top: 1rem; }
+h2 { margin: 2.25rem 0 .75rem; font: 600 1.25rem/1.3 var(--display); text-wrap: balance; }
+h2:focus { outline: none; }  /* only focused by the script, for screen readers */
+a { color: var(--accent); text-underline-offset: .15em; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+button, input, textarea { font: inherit; border-radius: 8px; }
+button { cursor: pointer; }
+button:disabled { cursor: default; opacity: .55; }
+summary { width: fit-content; cursor: pointer; color: var(--muted); }
+summary:hover { color: var(--text); }
+.hint { margin: .75rem 0 0; color: var(--muted); font-size: .9rem; }
+.skip { position: absolute; left: -999rem; }
+.skip:focus { left: 1rem; top: 1rem; z-index: 20; padding: .5rem 1rem; background: var(--surface); }
+
+/* ---------- Top of the page ---------- */
+.topbar { display: flex; justify-content: flex-end; gap: .75rem; margin-bottom: 1.5rem; }
+.languages { display: flex; gap: .25rem; }
+.topbar button {
+  min-height: 2.25rem;
+  padding: .25rem .75rem;
+  border: 1px solid transparent;
+  background: none;
+  color: var(--muted);
+  font-size: .9rem;
+}
+.topbar button:hover:enabled { color: var(--text); }
+.topbar button[aria-pressed="true"], #theme { border-color: var(--line); color: var(--text); background: var(--surface); }
+
+.hero { display: flex; flex-wrap: wrap; gap: 1.25rem 2rem; align-items: center; margin-bottom: 2rem; }
+.hero .intro { flex: 1 1 20rem; margin: 0; color: var(--muted); text-wrap: pretty; }
+.sign {
+  flex: none;
+  padding: 1.1rem 1.75rem 1.15rem;
+  border-radius: 12px;
+  background: var(--sign);
+  color: var(--ink);
+  box-shadow: inset 0 0 0 5px var(--sign), inset 0 0 0 8px var(--ink);
+  animation: put-up .5s cubic-bezier(.2, .9, .3, 1.15) backwards;
+}
+.sign h1 { margin: 0; font: 600 2rem/1.1 var(--display); }
+.sign p { margin: .3rem 0 0; font: 1rem/1.2 var(--display); }
+.notice { margin: 0 0 2rem; padding: .8rem 1rem; border: 1px solid var(--line); border-radius: 10px; font-size: .925rem; }
+
+/* ---------- Tabs, with a line that slides to the chosen one ---------- */
+.modes {
+  position: relative;
+  display: flex;
+  gap: 1.75rem;
+  margin-bottom: 1.5rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+  box-shadow: inset 0 -1px var(--line);
+}
+.modes button {
+  flex: none;
+  min-height: 2.75rem;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--muted);
+  font: 1.05rem/1 var(--display);
+  transition: color .15s;
+}
+.modes button:hover:enabled, .modes button[aria-pressed="true"] { color: var(--text); }
+.modes button:focus-visible { outline-offset: -3px; }
+.modes::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 1px;
+  height: 3px;
+  background: var(--accent);
+  transform-origin: left;
+  transform: translateX(var(--tab-x, 0)) scaleX(var(--tab-width, 0));
+  transition: transform .28s cubic-bezier(.3, .8, .3, 1);
+}
+
+/* ---------- Forms ---------- */
+form { display: flex; gap: .6rem; }
+.stacked { flex-wrap: wrap; }
+.stacked label { flex-basis: 100%; font-weight: 600; }
+.stacked textarea { flex-basis: 100%; min-height: 12rem; resize: vertical; }
+input, textarea {
+  flex: 1;
+  min-width: 0;
+  padding: .8rem 1rem;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--text);
+  transition: border-color .15s;
+}
+input:hover, textarea:hover { border-color: var(--muted); }
+::placeholder { color: var(--muted); opacity: 1; }
+form button {
+  padding: .8rem 1.5rem;
+  border: 1px solid transparent;
+  background: var(--accent);
+  color: var(--on-accent);
+  font: 600 1.05rem/1.2 var(--display);
+  transition: filter .15s, transform .1s;
+}
+form button:hover:enabled { filter: brightness(1.12); }
+button:active:enabled { transform: translateY(1px); }
+.upload { display: flex; flex-basis: 100%; flex-wrap: wrap; gap: .25rem .75rem; align-items: center; }
+.upload .hint { margin: 0; }
+form .upload button, .quiet {
+  padding: .45rem 1rem;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--text);
+  font: .95rem/1.4 "Segoe UI", system-ui, sans-serif;
+}
+form .upload button:hover:enabled, .quiet:hover:enabled { border-color: var(--accent); filter: none; }
+.web-option { display: flex; gap: .6rem; align-items: flex-start; width: fit-content; margin-top: 1rem; cursor: pointer; }
+.web-option input { flex: none; width: 1.2rem; height: 1.2rem; margin: .2rem 0 0; accent-color: var(--accent); }
+.web-option .hint { display: block; margin: 0; }
+.examples { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: 1rem; }
+.examples button {
+  min-height: 2.25rem;
+  padding: .35rem .9rem;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--text);
+  font-size: .925rem;
+  line-height: 1.35;
+  text-align: left;
+  transition: border-color .15s;
+}
+.examples button:hover:enabled { border-color: var(--accent); }
+.more { margin-top: 1rem; }
+
+/* ---------- Progress and errors ---------- */
+.activity { display: flex; flex-wrap: wrap; gap: .5rem .75rem; align-items: center; margin-top: 1.75rem; color: var(--muted); }
+.activity:not(:has(#status:not(:empty))) { margin: 0; }
+#elapsed { font-variant-numeric: tabular-nums; }
+#status.error, #web-unsourced { color: var(--error); }
+/* A road that moves on while the program works */
+.road { display: none; position: relative; flex-basis: 100%; height: 30px; border-radius: 8px; background: var(--road); overflow: hidden; }
+.busy .road { display: block; }
+.road::before {
+  content: "";
+  position: absolute;
+  inset: 13px -60px 13px 0;
+  background: repeating-linear-gradient(90deg, #fff 0 32px, transparent 32px 60px);
+  animation: drive .7s linear infinite;
+}
+
+/* ---------- Answers and lists ---------- */
+.answer-box { padding: 1.25rem 1.5rem; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); animation: arrive .3s ease-out backwards; }
+.answer-box:has(#answer[hidden]) { display: none; }
+#answer { max-width: 68ch; overflow-wrap: anywhere; }
+#answer p, #answer ul, #answer ol { margin: 0 0 .85rem; }
+#answer ul, #answer ol { padding-left: 1.35rem; }
+#answer li + li { margin-top: .45rem; }
+#steps { margin: 0 0 1rem; padding-left: 1.5rem; font-size: .95rem; }
+#steps li { animation: arrive .3s ease-out backwards; animation-delay: calc(var(--place, 0) * .12s); }
+#steps code { overflow-wrap: anywhere; color: var(--muted); }
+
+/* The numbers: blue like an Autobahn sign, yellow for web pages */
+.cite, .ads .number {
+  display: inline-block;
+  min-width: 1.6em;
+  padding: .12em .4em;
+  border-radius: 5px;
+  background: var(--shield);
+  color: #fff;
+  font: 600 .85rem/1.35 var(--display);
+  text-align: center;
+  text-decoration: none;
+}
+.cite { margin: 0 .1em; font-size: .8em; }
+.cite:hover { filter: brightness(1.2); }
+.cite.web, .ads .number.web { background: var(--sign); color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--ink); }
+
+.ads { margin: 0; padding: 0; list-style: none; }
+.ads > li {
+  display: flex;
+  gap: 1rem;
+  padding: 1rem .75rem;
+  border-top: 1px solid var(--line);
+  scroll-margin: 1rem;
+  animation: arrive .3s ease-out backwards;
+  animation-delay: calc(min(var(--place, 0), 10) * .04s);
+}
+.ads > li > div { flex: 1; min-width: 0; }
+.ads > li:target { background: var(--surface); outline: 2px solid var(--accent); }
+.ads .number { flex: none; align-self: flex-start; min-width: 2.2rem; margin-top: .15rem; }
+.ads .title { font-weight: 600; overflow-wrap: anywhere; }
+.ads .place { color: var(--muted); font-size: .95rem; }
+.ads .reason { margin-top: .15rem; font-size: .95rem; }
+.ads .score { flex: none; width: 3.25rem; font: 600 1.6rem/1.2 var(--display); }
+.ads .score::after {  /* the score as a bar, from 0 to 100 */
+  content: "";
+  display: block;
+  height: 5px;
+  margin-top: .3rem;
+  border-radius: 3px;
+  background: linear-gradient(90deg, var(--accent) calc(var(--score, 0) * 1%), var(--line) 0);
+}
+.ads .apply {
+  display: inline-block;
+  margin-top: .6rem;
+  padding: .4rem 1rem;
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+  font-size: .925rem;
+  font-weight: 600;
+  text-decoration: none;
+  transition: background .15s, color .15s;
+}
+.ads .apply:hover { background: var(--accent); color: var(--on-accent); }
+.ads details { margin-top: .4rem; font-size: .95rem; }
+.ads details p { margin: .4rem 0 0; white-space: pre-line; }
+#other-section { margin-top: 1.5rem; }
+#other-section .ads { margin-top: .75rem; }
+#match-hint, #result-hint { margin: 0 0 1rem; }
+.answer-box + #result-hint { margin-top: 1rem; }
+#web-unsourced { margin: .5rem 0 0; font-size: .95rem; }
+
+/* ---------- Only in the demo ---------- */
+.local { margin-top: 4rem; padding-top: .5rem; border-top: 1px solid var(--line); }
+.local ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 21rem), 1fr)); gap: 1.25rem 2.5rem; margin: 1.25rem 0; padding: 0; list-style: none; }
+.local li strong { display: block; font: 600 1.05rem/1.4 var(--display); }
+.local li span { color: var(--muted); font-size: .95rem; }
+.local pre {
+  margin: .75rem 0 0;
+  padding: 1rem 1.25rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  font: .85rem/1.5 ui-monospace, Consolas, monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.local blockquote { margin: .5rem 0 0; color: var(--muted); font-size: .925rem; }
+
+footer { margin-top: 4rem; padding-bottom: 2.5rem; color: var(--muted); font-size: .9rem; }
+
+/* ---------- Motion ---------- */
+@keyframes put-up { from { opacity: 0; transform: translateY(-14px) rotate(-1.5deg); } }
+@keyframes arrive { from { opacity: 0; transform: translateY(8px); } }
+@keyframes drive { from { transform: translateX(-60px); } to { transform: none; } }
+
+/* For people who switched animations off in their system */
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after { animation: none !important; transition: none !important; }
+}
+
+/* ---------- Phones ---------- */
+@media (max-width: 34rem) {
+  main, footer { padding: 0 1rem; }
+  main { padding-top: .75rem; }
+  .topbar { margin-bottom: 1rem; }
+  .sign { flex: 1 1 100%; padding: 1rem 1.4rem; }
+  .sign h1 { font-size: 1.75rem; }
+  .hero .intro { flex-basis: 100%; }
+  .modes { margin-inline: -1rem; padding-inline: 1rem; gap: 1.4rem; }
+  form { flex-wrap: wrap; }
+  form > input, form > button { flex: 1 1 100%; }
+  .answer-box { padding: 1rem 1.1rem; }
+  .ads > li { gap: .8rem; padding-inline: 0; }
+}

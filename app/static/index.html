@@ -3,156 +3,37 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Fragen an deutsche Stellenanzeigen und Abgleich mit dem Lebenslauf">
 <title>Grab It in Germany</title>
-<style>
-  :root {
-    color-scheme: light dark;
-    --page: light-dark(#f4f6f5, #141817);
-    --surface: light-dark(#ffffff, #1d2321);
-    --text: light-dark(#1b2421, #e7ecea);
-    --muted: light-dark(#5a6762, #9eaaa5);
-    --line: light-dark(#d5dcd9, #35403c);
-    --accent: light-dark(#0b6b50, #6cd0ae);
-    --on-accent: light-dark(#ffffff, #0d1f19);
-    --error: light-dark(#a32b1d, #ff9d8f);
-  }
-  * { box-sizing: border-box; }
-  body {
-    margin: 0;
-    background: var(--page);
-    color: var(--text);
-    font: 1rem/1.55 "Segoe UI", system-ui, sans-serif;
-  }
-  main, footer { max-width: 46rem; margin: 0 auto; padding: 0 1rem; }
-  main { padding-top: 1rem; }
-  .languages { display: flex; justify-content: flex-end; gap: .25rem; margin-bottom: 1.25rem; }
-  .languages button {
-    padding: .2rem .6rem;
-    border: 1px solid var(--line);
-    background: none;
-    color: var(--muted);
-    font-size: .875rem;
-  }
-  .languages button[aria-pressed="true"] { border-color: var(--accent); color: var(--text); font-weight: 600; }
-  h1 { margin: 0 0 .25rem; font-size: 1.75rem; line-height: 1.2; text-wrap: balance; }
-  h2 { margin: 2rem 0 .75rem; font-size: 1.05rem; }
-  .intro { margin: 0 0 1.5rem; color: var(--muted); }
-  a { color: var(--accent); }
-  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-
-  .modes { display: flex; gap: 1.25rem; margin-bottom: 1.25rem; border-bottom: 1px solid var(--line); }
-  .modes button {
-    margin-bottom: -1px;
-    padding: .5rem 0;
-    border: 0;
-    border-bottom: 3px solid transparent;
-    border-radius: 0;
-    background: none;
-    color: var(--muted);
-  }
-  .modes button[aria-pressed="true"] { border-color: var(--accent); color: var(--text); font-weight: 600; }
-
-  form { display: flex; gap: .5rem; }
-  input, textarea, button { font: inherit; border-radius: 6px; }
-  #match-form { flex-wrap: wrap; }
-  #match-form label { flex-basis: 100%; font-weight: 600; }
-  #match-form textarea { flex-basis: 100%; min-height: 11rem; resize: vertical; }
-  #match-hint { margin-bottom: .75rem; }
-  .upload { display: flex; flex-basis: 100%; flex-wrap: wrap; gap: .25rem .75rem; align-items: center; }
-  form .upload button {
-    padding: .4rem .9rem;
-    border: 1px solid var(--line);
-    background: none;
-    color: var(--text);
-    font-weight: 400;
-  }
-  .upload .hint { margin: 0; }
-  .hint { margin: .75rem 0 0; color: var(--muted); font-size: .875rem; }
-  input, textarea {
-    flex: 1;
-    min-width: 0;
-    padding: .7rem .85rem;
-    border: 1px solid var(--line);
-    background: var(--surface);
-    color: var(--text);
-  }
-  button { cursor: pointer; }
-  button:disabled { cursor: default; opacity: .6; }
-  form button {
-    padding: .7rem 1.25rem;
-    border: 0;
-    background: var(--accent);
-    color: var(--on-accent);
-    font-weight: 600;
-  }
-  .web-option { display: flex; gap: .5rem; align-items: flex-start; margin-top: .75rem; font-size: .925rem; cursor: pointer; }
-  .web-option input { flex: none; width: 1.05rem; height: 1.05rem; margin: .15rem 0 0; padding: 0; accent-color: var(--accent); }
-  .web-option .hint { display: block; margin: 0; }
-  .examples { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .75rem; }
-  .examples button {
-    padding: .3rem .7rem;
-    border: 1px solid var(--line);
-    background: none;
-    color: var(--text);
-    font-size: .875rem;
-    text-align: left;
-  }
-  .examples button:hover:enabled { border-color: var(--accent); }
-
-  #status { margin: 1.5rem 0 0; color: var(--muted); font-variant-numeric: tabular-nums; }
-  #status:empty { display: none; }
-  #status.error, #web-unsourced { color: var(--error); }
-  #web-unsourced { margin: .5rem 0 0; font-size: .925rem; }
-
-  #answer {
-    padding: 1rem 1.25rem;
-    border: 1px solid var(--line);
-    border-radius: 8px;
-    background: var(--surface);
-    overflow-wrap: anywhere;
-  }
-  #answer p, #answer ul { margin: 0 0 .75rem; }
-  #answer > :last-child { margin-bottom: 0; }
-  #answer ul { padding-left: 1.2rem; }
-  #answer li + li { margin-top: .35rem; }
-
-  .ads { margin: 0; padding: 0; list-style: none; }
-  .ads li { display: flex; gap: .85rem; padding: .75rem 0; border-top: 1px solid var(--line); }
-  .ads li:target { background: var(--surface); }
-  .ads .number { min-width: 1.6rem; color: var(--muted); font-variant-numeric: tabular-nums; }
-  .ads .title { font-weight: 600; overflow-wrap: anywhere; }
-  .ads .place { color: var(--muted); font-size: .925rem; }
-  .ads .score { min-width: 2.6rem; font-size: 1.25rem; font-weight: 600; font-variant-numeric: tabular-nums; }
-  .ads .reason { font-size: .925rem; }
-  .ads .apply {
-    display: inline-block;
-    margin-top: .4rem;
-    padding: .25rem .75rem;
-    border: 1px solid var(--accent);
-    border-radius: 6px;
-    font-size: .875rem;
-    font-weight: 600;
-    text-decoration: none;
-  }
-  .ads .apply:hover { background: var(--accent); color: var(--on-accent); }
-  details { margin-top: 1rem; }
-  summary { cursor: pointer; color: var(--muted); }
-  details .ads { margin-top: .75rem; }
-
-  footer { margin-top: 3rem; padding-bottom: 2rem; color: var(--muted); font-size: .875rem; }
-  [hidden] { display: none; }
-</style>
+<meta name="theme-color" content="#ffcc00">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="theme.css">
+<!-- Before anything is drawn, so that the page doesn't flash in the wrong theme -->
+<script>
+  const savedTheme = localStorage.getItem("theme");
+  if (savedTheme) document.documentElement.dataset.theme = savedTheme;
+</script>
 </head>
 <body>
+<a class="skip" href="#modes" data-text="skip"></a>
 <main>
   <!-- The page's text is in TEXT below. data-text and the other data- attributes
        name the entry that fills each element. -->
-  <div class="languages" id="languages">
-    <button type="button" data-language="de" lang="de">Deutsch</button>
-    <button type="button" data-language="en" lang="en">English</button>
+  <div class="topbar">
+    <div class="languages" id="languages">
+      <button type="button" data-language="de" lang="de">Deutsch</button>
+      <button type="button" data-language="en" lang="en">English</button>
+    </div>
+    <button type="button" id="theme"></button>
   </div>
-  <h1 data-text="title"></h1>
-  <p class="intro" data-text="intro"></p>
+  <noscript>Diese Seite braucht JavaScript. / This page needs JavaScript.</noscript>
+  <div class="hero">
+    <div class="sign">
+      <h1 data-text="title"></h1>
+      <p data-text="signLine"></p>
+    </div>
+    <p class="intro" data-text="intro"></p>
+  </div>
 
   <div class="modes" id="modes">
     <button type="button" data-mode="ask" aria-pressed="true" data-text="modeAsk"></button>
@@ -176,7 +57,7 @@
   </div>
 
   <div id="match-mode" hidden>
-    <form id="match-form">
+    <form id="match-form" class="stacked">
       <label for="profile" data-text="profile"></label>
       <div class="upload">
         <button type="button" id="upload" data-text="upload"></button>
@@ -193,11 +74,22 @@
   <!-- Filled by dashboard.js with the numbers from /market -->
   <div id="market-mode" hidden></div>
 
-  <p id="status" role="status"></p>
+  <!-- The seconds are outside of the status, or a screen reader would read
+       them out every second. -->
+  <div class="activity">
+    <div class="road" aria-hidden="true"></div>
+    <span id="status" role="status"></span>
+    <span id="elapsed" aria-hidden="true"></span>
+    <button type="button" class="quiet" id="cancel" data-text="cancel" hidden></button>
+    <button type="button" class="quiet" id="retry" data-text="retry" hidden></button>
+  </div>
 
   <section id="result" hidden>
-    <h2 data-text="answer"></h2>
-    <div id="answer"></div>
+    <h2 id="result-title" tabindex="-1" data-text="answer"></h2>
+    <div class="answer-box">
+      <div id="answer"></div>
+      <button type="button" class="quiet" id="copy" data-text="copy"></button>
+    </div>
     <div id="cited-section">
       <h2 data-text="cited"></h2>
       <ul class="ads" id="cited"></ul>
@@ -215,7 +107,7 @@
   </section>
 
   <section id="match-result" hidden>
-    <h2 data-text="matches"></h2>
+    <h2 id="matches-title" tabindex="-1" data-text="matches"></h2>
     <p class="hint" id="match-hint" data-text="scoreHint"></p>
     <ul class="ads" id="matches"></ul>
   </section>
@@ -226,7 +118,10 @@
   <span data-text="mistakes"></span>
 </footer>
 
-<script>
+<script type="module">
+import { citationsIn, copy, element, fillList, markTab, moveLine, scoreBadge, setUpTheme, showAnswer,
+         sourceItem, tabFromAddress } from "./ui.js";
+
 const $ = (id) => document.getElementById(id);
 
 // ---------- Languages ----------
@@ -234,6 +129,11 @@ const $ = (id) => document.getElementById(id);
 const TEXT = {
   de: {
     title: "Grab It in Germany",
+    skip: "Zum Inhalt",
+    signLine: "Stellenmarkt Deutschland",
+    theme: (name) => `Farben: ${{ system: "wie im System", light: "hell", dark: "dunkel" }[name]}`,
+    copy: "Antwort kopieren",
+    copied: "Kopiert",
     intro: "Fragen an den deutschen Stellenmarkt: Stelle eine Frage zu den gespeicherten Stellenanzeigen, oder finde Stellen, die zu deinem Lebenslauf passen.",
     modeAsk: "Frage stellen",
     modeMatch: "Lebenslauf abgleichen",
@@ -277,12 +177,20 @@ const TEXT = {
     webUnsourced: "Achtung: Die Antwort nennt Webseiten, die das Modell gar nicht abgerufen hat. Diese Angaben sind nicht belegt.",
     matchProgress: "Der Lebenslauf wird mit den Anzeigen verglichen",
     matchInvalid: "Der Lebenslauf muss zwischen 30 und 20.000 Zeichen lang sein.",
+    cancel: "Abbrechen",
+    cancelled: "Abgebrochen.",
+    retry: "Noch einmal versuchen",
     noResponse: "Es kam keine Antwort. Prüfe, ob alle Docker-Dienste laufen, und versuche es noch einmal.",
     adsFrom: "Stellenanzeigen von",
     mistakes: "Die Antworten schreibt ein Sprachmodell und können Fehler enthalten. Prüfe wichtige Angaben in der Anzeige.",
   },
   en: {
     title: "Grab It in Germany",
+    skip: "Skip to content",
+    signLine: "The German job market",
+    theme: (name) => `Colors: ${{ system: "same as system", light: "light", dark: "dark" }[name]}`,
+    copy: "Copy the answer",
+    copied: "Copied",
     intro: "Ask the German job market: ask a question about the stored job ads, or find jobs that fit your CV. Most ads are in German, the answers are in English.",
     modeAsk: "Ask a question",
     modeMatch: "Match a CV",
@@ -326,6 +234,9 @@ const TEXT = {
     webUnsourced: "Warning: the answer cites web pages that the model never fetched. Those statements have no source.",
     matchProgress: "Comparing the CV with the ads",
     matchInvalid: "The CV must be 30 to 20,000 characters long.",
+    cancel: "Cancel",
+    cancelled: "Cancelled.",
+    retry: "Try again",
     noResponse: "No response. Check that all Docker services are running and try again.",
     adsFrom: "Job ads from",
     mistakes: "The answers are written by a language model and can contain mistakes. Check important details in the ad.",
@@ -344,18 +255,19 @@ async function drawMarket() {
 
 // Loaded each time the tab opens, so that newly loaded ads are counted.
 async function showMarket() {
-  $("status").className = "";
-  $("status").textContent = t("marketProgress");
+  $("retry").hidden = true;
+  showStatus(t("marketProgress"));
   try {
     const response = await fetch("/market");
     if (!response.ok) throw new Error(response.status);
     marketStats = await response.json();
     await drawMarket();
-    $("status").textContent = "";
+    showStatus("");
   } catch (error) {
     console.error(error);
-    $("status").className = "error";
-    $("status").textContent = t("noResponse");
+    showStatus(t("noResponse"), true);
+    tryAgain = showMarket;
+    $("retry").hidden = false;
   }
 }
 
@@ -363,6 +275,7 @@ async function showMarket() {
 let language = localStorage.getItem("language")
   ?? (navigator.language.startsWith("de") ? "de" : "en");
 const t = (key) => TEXT[language][key];
+let showTheme = () => {};
 
 function setLanguage(chosen) {
   language = chosen;
@@ -380,75 +293,14 @@ function setLanguage(chosen) {
     button.type = "button";
     return button;
   }));
+  showTheme();
+  moveLine($("modes"));  // the tabs have other widths in the other language
   if (marketStats && !$("market-mode").hidden) drawMarket();
   // Results stay in the language they were made in, so they are removed.
   clearResults();
 }
 
 // ---------- Showing results ----------
-const CITATION = /\[(\d+(?:\s*,\s*\d+)*)\]/g;
-// Web pages are cited as [W1] or [W1, W2].
-const WEB_CITATION = /\[(W\d+(?:\s*,\s*W\d+)*)\]/g;
-// The numbers of the web pages listed under the answer, so [W1] can link there.
-let listedPages = new Set();
-
-// All text is added with textContent, never as HTML. The ads and the answer
-// come from outside, so they must not be able to insert code into the page.
-function element(tag, text = "", className = "") {
-  const node = document.createElement(tag);
-  node.textContent = text;
-  if (className) node.className = className;
-  return node;
-}
-
-// Adds one line of the answer: **bold** text, [1] as a link to the ad and
-// [W1] as a link to the web page.
-function addLine(parent, line, numbers) {
-  for (const part of line.split(/(\*\*.+?\*\*|\[\d+(?:\s*,\s*\d+)*\]|\[W\d+(?:\s*,\s*W\d+)*\])/)) {
-    if (/^\*\*.+\*\*$/.test(part)) {
-      addLine(parent.appendChild(element("strong")), part.slice(2, -2), numbers);
-    } else if (/^\[W\d/.test(part)) {
-      parent.append("[");
-      part.slice(1, -1).split(",").map((name) => name.trim()).forEach((name, index) => {
-        if (index) parent.append(", ");
-        if (!listedPages.has(Number(name.slice(1)))) return parent.append(name);
-        const link = element("a", name);
-        link.href = `#web-${name.slice(1)}`;
-        parent.append(link);
-      });
-      parent.append("]");
-    } else if (/^\[\d/.test(part)) {
-      parent.append("[");
-      part.slice(1, -1).split(",").map(Number).forEach((number, index) => {
-        if (index) parent.append(", ");
-        if (!numbers.has(number)) return parent.append(number);
-        const link = element("a", number);
-        link.href = `#ad-${number}`;
-        parent.append(link);
-      });
-      parent.append("]");
-    } else {
-      parent.append(part);
-    }
-  }
-}
-
-// Turns the answer into paragraphs and lists.
-function showAnswer(text, numbers) {
-  $("answer").replaceChildren();
-  let list = null;
-  for (const line of text.split("\n").map((line) => line.trim()).filter(Boolean)) {
-    const bullet = line.match(/^[-*•]\s+(.*)/);
-    if (bullet) {
-      list ??= $("answer").appendChild(element("ul"));
-      addLine(list.appendChild(element("li")), bullet[1], numbers);
-    } else {
-      list = null;
-      addLine($("answer").appendChild(element("p")), line, numbers);
-    }
-  }
-}
-
 // The title of an ad, linked to the original if there is one.
 function adTitle(ad) {
   const isLink = ad.url.startsWith("https://");
@@ -474,50 +326,44 @@ function applyLink(ad) {
 }
 
 function adItem(ad) {
-  const item = element("li");
-  item.id = `ad-${ad.number}`;
   const text = element("div");
-  text.append(adTitle(ad), element("div", `${ad.company}, ${ad.location}`, "place"));
-  text.append(applyLink(ad));
-  item.append(element("span", ad.number, "number"), text);
-  return item;
+  text.append(adTitle(ad), element("div", `${ad.company}, ${ad.location}`, "place"), applyLink(ad));
+  return sourceItem(ad.number, text);
 }
 
 // A web page found by the web search: its title as a link, and the site.
 function webItem(page) {
-  const item = element("li");
-  item.id = `web-${page.number}`;
   const text = element("div");
   text.append(adTitle(page), element("div", new URL(page.url).hostname, "place"));
-  item.append(element("span", `W${page.number}`, "number"), text);
-  return item;
+  return sourceItem(`W${page.number}`, text);
 }
 
+let shownAnswer = "";  // for the copy button
+
 function showResult({ answer, sources, web_pages: pages = [] }) {
-  const cited = new Set(
-    [...answer.matchAll(CITATION)].flatMap((match) => match[1].split(",").map(Number)));
-  const named = sources.filter((ad) => cited.has(ad.number));
-  const other = sources.filter((ad) => !cited.has(ad.number));
+  const cited = citationsIn(answer);
+  const isCited = (ad) => cited.has(String(ad.number));
+  const other = sources.filter((ad) => !isCited(ad));
   // Only the web pages that the answer names, as in the command line version.
-  const citedPages = new Set([...answer.matchAll(WEB_CITATION)]
-    .flatMap((match) => match[1].split(",").map((name) => Number(name.trim().slice(1)))));
-  const namedPages = pages.filter((page) => citedPages.has(page.number) && page.url.startsWith("https://"));
-  listedPages = new Set(namedPages.map((page) => page.number));
-  $("web-pages").replaceChildren(...namedPages.map(webItem));
+  const namedPages = pages.filter((page) => cited.has(`W${page.number}`) && page.url.startsWith("https://"));
+  const listed = new Set([...sources.filter(isCited).map((ad) => String(ad.number)),
+                          ...namedPages.map((page) => `W${page.number}`)]);
   // The model can write [W1] without having searched. Then say so clearly.
-  const unsourced = [...citedPages].some((number) => !listedPages.has(number));
+  const unsourced = [...cited].some((name) => name.startsWith("W") && !listed.has(name));
+
+  shownAnswer = answer;
+  showAnswer($("answer"), answer, listed);
+  fillList($("cited"), sources.filter(isCited).map(adItem));
+  fillList($("other"), other.map(adItem));
+  fillList($("web-pages"), namedPages.map(webItem));
   $("web-unsourced").hidden = !unsourced;
   $("web-section").hidden = namedPages.length === 0 && !unsourced;
-
-  showAnswer(answer, new Set(named.map((ad) => ad.number)));
-  $("cited").replaceChildren(...named.map(adItem));
-  $("other").replaceChildren(...other.map(adItem));
-  $("cited-section").hidden = named.length === 0;
+  $("cited-section").hidden = $("cited").children.length === 0;
   $("other-section").hidden = other.length === 0;
   $("other-section").open = false;
-  $("other-section").querySelector("summary").textContent =
-    t("other")(other.length);
+  $("other-section").querySelector("summary").textContent = t("other")(other.length);
   $("result").hidden = false;
+  $("result-title").focus({ preventScroll: true });
 }
 
 function matchItem(match) {
@@ -531,58 +377,84 @@ function matchItem(match) {
   ];
   for (const reason of reasons.filter(Boolean)) text.append(element("div", reason, "reason"));
   text.append(applyLink(match));
-  item.append(element("span", Math.round(match.score * 100), "score"), text);
+  item.append(scoreBadge(Math.round(match.score * 100)), text);
   return item;
 }
 
 function showMatches(matches) {
-  $("matches").replaceChildren(...matches.map(matchItem));
+  fillList($("matches"), matches.map(matchItem));
   $("match-hint").hidden = matches.length === 0;
   if (!matches.length) $("matches").append(element("li", t("noAds")));
   $("match-result").hidden = false;
+  $("matches-title").focus({ preventScroll: true });
 }
 
 function setBusy(busy) {
-  document.querySelectorAll("button, #web").forEach((control) => { control.disabled = busy; });
+  document.body.classList.toggle("busy", busy);
+  document.querySelectorAll("button:not(#cancel, #theme), #web").forEach((control) => { control.disabled = busy; });
+}
+
+function showStatus(text, isError = false) {
+  $("status").className = isError ? "error" : "";
+  $("status").textContent = text;
 }
 
 function clearResults() {
   $("result").hidden = true;
   $("match-result").hidden = true;
-  $("status").textContent = "";
+  $("retry").hidden = true;
+  $("elapsed").textContent = "";
+  showStatus("");
 }
+
+let running = null;    // stops the request that is running
+let tryAgain = null;   // repeats the request that failed
 
 // Sends data to the API and shows the result, the progress or an error.
 async function send(path, data, { progress, invalid, show }) {
   const started = Date.now();
-  const showProgress = () => {
-    const seconds = Math.round((Date.now() - started) / 1000);
-    $("status").textContent = `${progress} (${seconds} s).`;
-  };
+  const timer = setInterval(() => {
+    $("elapsed").textContent = `${Math.round((Date.now() - started) / 1000)} s`;
+  }, 1000);
+  running = new AbortController();
+  tryAgain = () => send(path, data, { progress, invalid, show });
   setBusy(true);
   clearResults();
-  $("status").className = "";
-  showProgress();
-  const timer = setInterval(showProgress, 1000);
+  showStatus(`${progress}.`);
+  $("cancel").hidden = false;
   try {
     const response = await fetch(path, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(data),
+      signal: running.signal,
     });
     if (!response.ok) throw new Error(response.status);
     show(await response.json());
-    $("status").textContent = "";
+    showStatus("");
   } catch (error) {
-    $("status").className = "error";
-    $("status").textContent = error.message === "422" ? invalid
-      : error.message === "409" ? t("noWebKey")  // web search without a key
-      : t("noResponse");
+    if (error.name === "AbortError") {
+      showStatus(t("cancelled"));
+    } else if (error.message === "422") {
+      showStatus(invalid, true);
+    } else if (error.message === "409") {  // web search without a key
+      showStatus(t("noWebKey"), true);
+    } else {
+      console.error(error);
+      showStatus(t("noResponse"), true);
+      $("retry").hidden = false;
+    }
   } finally {
     clearInterval(timer);
+    $("elapsed").textContent = "";
+    $("cancel").hidden = true;
     setBusy(false);
   }
 }
+
+$("cancel").addEventListener("click", () => running?.abort());
+$("retry").addEventListener("click", () => tryAgain?.());
+$("copy").addEventListener("click", () => copy($("copy"), shownAnswer, t("copied")));
 
 const ask = (question) => send("/ask", { question, language, web: $("web").checked }, {
   progress: t($("web").checked ? "webProgress" : "askProgress"),
@@ -590,15 +462,15 @@ const ask = (question) => send("/ask", { question, language, web: $("web").check
   show: showResult,
 });
 
-$("modes").addEventListener("click", (event) => {
-  const mode = event.target.dataset.mode;
-  if (!mode) return;
-  for (const button of $("modes").children) button.setAttribute("aria-pressed", button === event.target);
-  $("ask-mode").hidden = mode !== "ask";
-  $("match-mode").hidden = mode !== "match";
-  $("market-mode").hidden = mode !== "market";
+function selectMode(mode) {
+  markTab($("modes"), mode);
+  for (const name of ["ask", "match", "market"]) $(`${name}-mode`).hidden = name !== mode;
   clearResults();
   if (mode === "market") showMarket();
+}
+
+$("modes").addEventListener("click", (event) => {
+  if (event.target.dataset.mode) selectMode(event.target.dataset.mode);
 });
 $("match-form").addEventListener("submit", (event) => {
   event.preventDefault();
@@ -618,16 +490,14 @@ $("cv-file").addEventListener("change", async () => {
   body.append("file", file);
   setBusy(true);
   clearResults();
-  $("status").className = "";
-  $("status").textContent = t("reading");
+  showStatus(t("reading"));
   try {
     const response = await fetch("/cv-text", { method: "POST", body });
     if (!response.ok) throw new Error(response.status);
     $("profile").value = (await response.json()).text;
-    $("status").textContent = t("checkText");
+    showStatus(t("checkText"));
   } catch (error) {
-    $("status").className = "error";
-    $("status").textContent = error.message === "422" ? t("unreadable") : t("noResponse");
+    showStatus(t(error.message === "422" ? "unreadable" : "noResponse"), true);
   } finally {
     setBusy(false);
     $("cv-file").value = "";  // the same file can be chosen again
@@ -645,7 +515,14 @@ $("examples").addEventListener("click", (event) => {
 $("languages").addEventListener("click", (event) => {
   if (event.target.dataset.language) setLanguage(event.target.dataset.language);
 });
+
+// ---------- Start ----------
+
+showTheme = setUpTheme($("theme"), (name) => t("theme")(name));
 setLanguage(language);
+selectMode(tabFromAddress([...$("modes").children].map((button) => button.dataset.mode), "ask"));
+// The line under the tabs has to follow when their size changes.
+new ResizeObserver(() => moveLine($("modes"))).observe($("modes"));
 </script>
 </body>
 </html>
