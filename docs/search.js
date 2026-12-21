@@ -59,13 +59,16 @@ const extractSkills = (text) =>
   settings.skills.filter((skill) => containsWord(text, skill, "", "+"));
 
 // Returns the names a question may use for a location: Munich and München for both.
+// An ad can name several places, such as "Cologne; Dusseldorf".
 function cityNames(location) {
-  const parts = location.split(/[,|]/).map((part) => part.trim());
-  const city = parts.find((part) => part && !settings.countries.includes(part));
-  if (!city) return [];
-  const name = city.split(/ am | an der | bei /)[0];
-  const english = Object.keys(settings.cityNames).find((key) => settings.cityNames[key] === name);
-  return [name, settings.cityNames[name] ?? name, english ?? name];
+  return location.split(/[;/]/).flatMap((place) => {
+    const parts = place.split(/[,|]/).map((part) => part.trim());
+    const city = parts.find((part) => part && !settings.countries.includes(part));
+    if (!city || settings.remoteLocations.includes(city)) return [];
+    const name = city.split(/ am | an der | bei /)[0];
+    const english = Object.keys(settings.cityNames).find((key) => settings.cityNames[key] === name);
+    return [name, settings.cityNames[name] ?? name, english ?? name];
+  });
 }
 
 // Returns the ads in a city that the text names.

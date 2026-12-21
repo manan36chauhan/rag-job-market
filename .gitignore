@@ -17,3 +17,6 @@ private/
 
 # The trained job field classifier (python -m app.fields recreates it)
 app/models/
+
+# Decisions about real job ads (python -m app.evaluate_real recreates them)
+app/real_judgments.json

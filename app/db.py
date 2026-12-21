@@ -112,14 +112,17 @@ def city_names(location: str) -> set[str]:
 
     "Frankfurt am Main, Hessen, Deutschland" becomes {"Frankfurt"}, and both
     "Munich" and "München" become {"Munich", "München"}, for questions in
-    German and in English.
+    German and in English. Some ads name several places, such as
+    "Cologne; Dusseldorf" or "Berlin/Remote": then all their cities count.
     """
-    parts = [part.strip() for part in re.split(r"[,|]", location)]
-    cities = [part for part in parts if part and part not in COUNTRIES]
-    if not cities:
-        return set()
-    city = re.split(r" am | an der | bei ", cities[0])[0]
-    return {city, GERMAN_CITY_NAMES.get(city, city), ENGLISH_CITY_NAMES.get(city, city)}
+    names = set()
+    for place in re.split(r"[;/]", location):
+        parts = [part.strip() for part in re.split(r"[,|]", place)]
+        cities = [part for part in parts if part and part not in COUNTRIES]
+        if cities and cities[0] not in REMOTE_LOCATIONS:
+            city = re.split(r" am | an der | bei ", cities[0])[0]
+            names |= {city, GERMAN_CITY_NAMES.get(city, city), ENGLISH_CITY_NAMES.get(city, city)}
+    return names
 
 
 def filter_locations(locations: Iterable[str], question: str) -> list[str]:
@@ -142,19 +145,14 @@ def find_locations(conn: psycopg.Connection, question: str) -> list[str]:
     return filter_locations([location for (location,) in rows], question)
 
 
-def search_jobs(
-    conn: psycopg.Connection,
-    question: str,
-    limit: int = 5,
-    locations: list[str] | None = None,
-) -> list[tuple]:
-    """Return the ads that fit the question best, by meaning and by keywords,
-    with the best candidates sorted again by the reranker.
+def rank_ads(
+    conn: psycopg.Connection, question: str, locations: list[str] | None = None
+) -> tuple[dict[str, tuple], list[str]]:
+    """Rank the ads with both searches, before their results are merged.
 
-    Only ads with one of the given locations are searched. Without locations, a
-    city named in the question is used, plus remote ads. Each row is
-    (title, company, location, url, description, similarity), where similarity
-    comes from the vector search alone.
+    Returns the ads by url, sorted by meaning (vector search), and the urls of
+    the ads with a word of the question, sorted by keywords. The rows and the
+    locations are explained in search_jobs.
     """
     vector = embed([question])[0]
     if locations is None and (in_city := find_locations(conn, question)):
@@ -186,6 +184,24 @@ def search_jobs(
     ).fetchall()
     by_url = {ad[3]: ad for ad in ads}
     keyword = bm25_ranking({url: keyword_text(ad[0], ad[4]) for url, ad in by_url.items()}, question)
+    return by_url, keyword
+
+
+def search_jobs(
+    conn: psycopg.Connection,
+    question: str,
+    limit: int = 5,
+    locations: list[str] | None = None,
+) -> list[tuple]:
+    """Return the ads that fit the question best, by meaning and by keywords,
+    with the best candidates sorted again by the reranker.
+
+    Only ads with one of the given locations are searched. Without locations, a
+    city named in the question is used, plus remote ads. Each row is
+    (title, company, location, url, description, similarity), where similarity
+    comes from the vector search alone.
+    """
+    by_url, keyword = rank_ads(conn, question, locations)
     candidates = [by_url[url] for url in fuse_rankings(list(by_url), keyword)[:max(limit, CANDIDATES)]]
     passages = conn.execute(
         "SELECT url, content FROM chunks JOIN jobs ON jobs.id = chunks.job_id WHERE url = ANY(%s)",

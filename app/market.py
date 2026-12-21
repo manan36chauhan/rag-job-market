@@ -66,10 +66,11 @@ def city_of(location: str) -> str:
     """One name per city, so "Munich" and "München, Bayern" count together.
 
     German names are used, as most ads use them. Fully remote ads get "remote".
+    An ad with several places counts for the first one.
     """
     if location in REMOTE_LOCATIONS:
         return REMOTE
-    names = city_names(location)
+    names = city_names(re.split(r"[;/]", location)[0])
     if not names:
         return location
     # city_names returns the city as written plus its German and English names.

@@ -35,6 +35,12 @@ class FakeConnection:
         ("Garching bei München", {"Garching"}),
         ("Schweiz | Zürich", {"Zürich", "Zurich"}),
         ("Deutschland", set()),
+        # Several places in one ad
+        ("Berlin, Berlin; Hamburg, Hamburg; München, Bavaria",
+         {"Berlin", "Hamburg", "München", "Munich"}),
+        ("Gräfelfing/Munich", {"Gräfelfing", "Munich", "München"}),
+        ("Berlin/Remote", {"Berlin"}),
+        ("Homeoffice", set()),
     ],
 )
 def test_city_names(location, expected):

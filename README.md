@@ -69,6 +69,8 @@ flowchart LR
 | `app/main.py` | Serves the web page and the API with FastAPI |
 | `app/static/index.html` | Web page in plain HTML, CSS and JavaScript |
 | `app/evaluate.py` | Measures the quality of the search and the answers |
+| `app/evaluate_real.py` | Measures the search with the real ads, with the language model as judge |
+| `app/real_questions.json` | The 26 questions for that |
 | `app/export_demo.py` | Prepares the data for the online demo |
 | `app/web_demo.json` | Made-up web pages and questions for the web search examples in the demo |
 | `docs/` | Online demo: a static page for GitHub Pages |
@@ -385,6 +387,35 @@ docker compose run --rm app python -m app.evaluate --answers
 docker compose run --rm app python -m app.evaluate --agent
 ```
 
+### With real ads
+
+For the real ads, nobody has written down which ones fit a question. `app/evaluate_real.py` therefore uses pooling, the usual method for testing search engines. For each of 26 questions, it collects the 10 best ads of each search method, and the local language model judges every collected ad on its own: fits, fits partly, doesn't fit. The model isn't told which method found the ad. The questions were written before looking at the ads. These are the averages of the 23 questions with at least one fitting ad, among 936 ads:
+
+| Search, real ads | Top 3 | Top 10 | nDCG@10 |
+|---|---|---|---|
+| Vector search | 59% | 63% | 0.648 |
+| Keyword search (BM25) | 69% | 70% | 0.701 |
+| Hybrid | 60% | 73% | 0.700 |
+| **Hybrid and reranker (used)** | **85%** | **90%** | **0.863** |
+
+Top 3 and top 10 are the share of the possible hits: if only four ads fit, four in the top 10 count as 100%. nDCG also rewards good ads near the top.
+
+- **The reranker matters much more than the made-up ads suggested.** It improved 18 of the 23 questions and made 3 worse. Without it, hybrid search was hardly better than keywords alone.
+- **It isn't always the best.** For 9 questions, the keyword search alone had the better order.
+- **It uncovered a bug.** Ads with several places, such as "Berlin; Hamburg; München", were only found under the first one. The evaluation also searches without the city filter, so the missing job showed up. After the fix, "Product manager in Munich" finds 3 of 3 fitting ads instead of 1.
+
+**Can the judge be trusted?** Claude, the AI assistant I worked with, labelled 27 of the ads without seeing the decisions. It agreed with the local model on 25 (Cohen's kappa 0.89), and on all 27 when asked only whether an ad fits completely. That is one AI checking another, so `--label` lets a person do the same. Two more limits: ads that no method found are never judged, so the percentages are upper bounds, and 23 questions show large differences but not small ones. The search was measured here, not the written answers.
+
+```bash
+# About 10 minutes the first time. The decisions are saved, so later runs take about a minute
+docker compose run --rm app python -m app.evaluate_real
+
+# Judge 30 ads yourself and compare
+docker compose run --rm app python -m app.evaluate_real --label
+```
+
+The decisions belong to real ads, so they stay on my computer and aren't in this repository.
+
 ## Online demo
 
 The demo is a static page, so it needs no server and costs nothing to host. `docs/search.js` does the search and the CV matching in the browser, with a compressed version of the same embedding model (a download of about 135 MB). A CV therefore never leaves the visitor's computer. The browser runs the hybrid search without the reranker, which would be another large download. Before the reranker was added, the browser version ranked the ads in the same order as the Python version, for all 20 questions in German and in English.
@@ -430,7 +461,7 @@ docker compose run --rm tests
 - **Stored ads are never updated or removed**, so some may have expired.
 - **The skill check only knows about 40 skills.** If an ad asks for tools that aren't on the list, such as WebLogic or Ansible, the digest shows "fehlt: -" and the score is too high. The location counts for only 10%, so jobs in other cities can rank above jobs in your city.
 - **Answers take time.** In my tests, they took between 8 and 37 seconds.
-- **The evaluation is small and uses made-up ads.** It doesn't cover long ads that are split into several chunks, and it only checks which ads are cited, not every statement in the answer.
+- **The answers are only evaluated with made-up ads.** That test checks which ads are cited, not every statement in the answer. The search is also measured with real ads.
 - **Web search returns short passages,** not whole ads, and often a job board's list page instead of a single job.
 - **It is a local demo.** The API has no login or rate limit, and the database uses a simple default password.
 

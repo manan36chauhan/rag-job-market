@@ -103,3 +103,8 @@ def test_fields_are_counted_with_the_tested_accuracy():
 def test_no_fields_before_the_classifier_is_trained(monkeypatch):
     monkeypatch.setattr("app.fields.load", lambda: None)
     assert field_stats([("Python", None)]) == {"fields": [], "field_accuracy": None, "field_report": None}
+
+
+def test_an_ad_with_several_places_counts_for_the_first():
+    assert city_of("Cologne; Dusseldorf") == "Köln"
+    assert city_of("Berlin/Remote") == "Berlin"
