@@ -4,6 +4,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 import app.main
+from app.chatbot import Reply
 
 client = TestClient(app.main.app)
 
@@ -16,8 +17,8 @@ def test_page_loads_and_credits_arbeitnow():
 
 def test_ask_returns_the_answer_with_numbered_sources(monkeypatch):
     job = ("Koch", "Beispiel GmbH", "Berlin", "https://example.com/1", "Langer Text", 0.71239)
-    monkeypatch.setattr(app.main, "answer",
-                        lambda question, language: ("Ja, es gibt eine Stelle [1].", [job]))
+    monkeypatch.setattr(app.main, "reply", lambda question, history, language, web_pages:
+                        Reply("Ja, es gibt eine Stelle [1].", [job], question))
 
     response = client.post("/ask", json={"question": "Gibt es Stellen als Koch?"})
 
@@ -35,22 +36,33 @@ def test_ask_returns_the_answer_with_numbered_sources(monkeypatch):
             }
         ],
         "web_pages": [],
+        "searched": "Gibt es Stellen als Koch?",
     }
 
 
-def test_ask_with_web_search_uses_the_agent(monkeypatch):
+def test_ask_passes_the_chat_and_the_language_on(monkeypatch):
+    seen = []
+    monkeypatch.setattr(app.main, "reply", lambda question, history, language, web_pages:
+                        seen.append((question, history, language, web_pages)) or Reply("Hallo!", []))
+    turn = {"question": "Gibt es Stellen?", "answer": "Ja [1]."}
+    client.post("/ask", json={"question": "hi", "language": "en", "history": [turn]})
+    response = client.post("/ask", json={"question": "hi"})
+    assert seen == [("hi", [("Gibt es Stellen?", "Ja [1].")], "en", None), ("hi", [], "de", None)]
+    assert response.json() == {"answer": "Hallo!", "sources": [], "web_pages": [], "searched": ""}
+
+
+def test_ask_with_web_search_returns_the_pages(monkeypatch):
     from app.web_search import WebResult
     job = ("Koch", "Beispiel GmbH", "Berlin", "https://example.com/1", "Langer Text", 0.5)
     calls = []
 
-    def agent_answer(question, web_pages, language):
+    def fake_reply(question, history, language, web_pages):
         calls.append((question, language))
         web_pages.append(WebResult("Gehälter", "https://example.org/gehalt", "Text"))
-        return "Etwa 60.000 € [W1], eine Stelle [1].", [job]
+        return Reply("Etwa 60.000 € [W1], eine Stelle [1].", [job], question)
 
     monkeypatch.setenv("TAVILY_API_KEY", "test-key")
-    monkeypatch.setattr(app.main.agent, "answer", agent_answer)
-    monkeypatch.setattr(app.main, "answer", lambda *arguments: pytest.fail("the single search ran"))
+    monkeypatch.setattr(app.main, "reply", fake_reply)
     response = client.post("/ask", json={"question": "Was verdient ein Koch?", "language": "en", "web": True})
 
     assert response.status_code == 200
@@ -66,7 +78,7 @@ def test_ask_with_web_search_needs_the_key(monkeypatch):
 
 
 @pytest.mark.parametrize("body", [
-    {}, {"question": "   "}, {"question": "x" * 501}, {"question": "Gibt es Stellen?", "language": "fr"}])
+    {}, {"question": "   "}, {"question": "x" * 501}, {"question": "x", "history": [{"question": "x"}]}, {"question": "Gibt es Stellen?", "language": "fr"}])
 def test_ask_rejects_invalid_questions(body):
     assert client.post("/ask", json=body).status_code == 422
 
@@ -77,22 +89,13 @@ def test_match_rejects_invalid_profiles(body):
 
 
 def test_ask_hides_internal_errors(monkeypatch):
-    def fail(question, language):
+    def fail(question, history, language, web_pages):
         raise ConnectionRefusedError("internal detail")
 
-    monkeypatch.setattr(app.main, "answer", fail)
+    monkeypatch.setattr(app.main, "reply", fail)
     response = client.post("/ask", json={"question": "Gibt es Stellen?"})
     assert response.status_code == 503
     assert "internal detail" not in response.text
-
-
-def test_ask_passes_the_language_on(monkeypatch):
-    languages = []
-    monkeypatch.setattr(app.main, "answer",
-                        lambda question, language: languages.append(language) or ("", []))
-    client.post("/ask", json={"question": "Are there jobs?", "language": "en"})
-    client.post("/ask", json={"question": "Gibt es Stellen?"})
-    assert languages == ["en", "de"]
 
 
 def test_cv_upload_returns_the_text(monkeypatch):

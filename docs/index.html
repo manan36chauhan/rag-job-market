@@ -145,6 +145,7 @@ const TEXT = {
     moreQuestions: "Weitere aufgezeichnete Antworten",
     recorded: (date) => `Aufgezeichnet am ${date}, geschrieben von Gemma 4 12B auf meinem Rechner.`,
     searchAnswer: "In dieser Demo läuft kein Sprachmodell. Diese fünf Anzeigen sind deiner Frage am ähnlichsten, auch wenn vielleicht keine passt. Im vollständigen Projekt wählt ein Modell die passenden aus und schreibt daraus die Antwort.",
+    smallTalk: "Hallo! In dieser Demo läuft kein Sprachmodell, deshalb kann ich hier nicht frei plaudern. Im vollständigen Projekt geht das. Hier kannst du eine der vorgeschlagenen Fragen wählen oder nach Stellen suchen, zum Beispiel: Data Engineer in Berlin.",
     webNote: "Quellen mit W sind erfundene Webseiten. Die Schritte und die Antwort stammen vom echten Agenten.",
     noResponse: "Das hat nicht geklappt. Prüfe deine Internetverbindung und versuche es noch einmal.",
     modeLocal: "Über das Projekt",
@@ -204,6 +205,7 @@ const TEXT = {
     moreQuestions: "More recorded answers",
     recorded: (date) => `Recorded on ${date}, written by Gemma 4 12B on my computer.`,
     searchAnswer: "No language model runs in this demo. These five ads are the most similar to your question, even if none of them fits. In the full project, a model picks the ones that fit and writes the answer from them.",
+    smallTalk: "Hello! No language model runs in this demo, so I can't chat freely here. The full project can. Here you can pick one of the suggested questions or search for jobs, for example: data engineer in Berlin.",
     webNote: "Sources marked W are made-up web pages. The steps and the answer come from the real agent.",
     noResponse: "That didn't work. Check your internet connection and try again.",
     modeLocal: "About the project",
@@ -295,10 +297,18 @@ async function prepareModel(progress) {
   progress(t("comparing"));
 }
 
+// Greetings and the like: searching the ads for "hi" would make no sense. A
+// message with more than that, such as "hi, jobs in Berlin?", is searched.
+const SMALL_TALK = new RegExp("^(?:(?:hi|hey|hello|hallo|moin|servus|guten (?:morgen|tag|abend)|good (?:morning|evening)"
+  + "|how are you|how is it going|how's it going|wie geht(?: es|'s|s)?(?: dir| ihnen)?|what's up|was geht"
+  + "|thanks|thank you|thx|danke|vielen dank|bye|goodbye|tsch(?:ü|ue)ss|ok|okay|today|heute|there|du|dir"
+  + "|who are you|wer bist du|what can you do|was kannst du)[\\s,.!?]*)+$", "i");
+
 // A recorded answer if there is one, otherwise a live search in the browser.
 async function answer(question, { progress }) {
   const recorded = recordedAnswer(question);
   if (recorded) return recorded;
+  if (SMALL_TALK.test(question)) return { answer: t("smallTalk"), sources: [] };
   await prepareModel(progress);
   const results = await searchAds(question);
   return { answer: t("searchAnswer"), showAll: true, sources: results.map(({ ad }) => ad).map(adSource) };

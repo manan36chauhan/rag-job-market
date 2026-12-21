@@ -126,15 +126,16 @@ const $ = (id) => document.getElementById(id);
 
 const TEXT = {
   de: {
-    intro: "Die Antworten stammen aus gespeicherten Stellenanzeigen und nennen ihre Quellen.",
+    intro: "Frag nach Stellen, oder schreib einfach drauflos. Antworten aus Stellenanzeigen nennen ihre Quellen.",
     modeMatch: "Lebenslauf abgleichen",
     modeMarket: "Marktüberblick",
     marketProgress: "Die Anzeigen werden gezählt.",
     questionExample: "Frag nach Stellen, Orten oder Kenntnissen",
-    note: "Jede Frage wird einzeln beantwortet. Ein Sprachmodell schreibt die Antworten, und sie können Fehler enthalten.",
+    searched: (question) => `Gesucht nach: ${question}`,
+    note: "Ein Sprachmodell schreibt die Antworten, und sie können Fehler enthalten.",
     adsFrom: "Stellenanzeigen von",
-    askProgress: "Die Anzeigen werden geprüft, meist 10 bis 40 Sekunden",
-    webProgress: "Die Anzeigen und wenn nötig das Internet werden geprüft, meist 20 bis 90 Sekunden",
+    askProgress: "Einen Moment. Mit Suche in den Anzeigen dauert es meist 10 bis 40 Sekunden",
+    webProgress: "Einen Moment. Mit Suche in den Anzeigen und im Internet dauert es meist 20 bis 90 Sekunden",
     examples: ["Gibt es Jobs mit Homeoffice in Berlin?", "Gibt es Ausbildungsplätze?",
                "Welche Stellen gibt es im Marketing?"],
     profile: "Lebenslauf als Text",
@@ -154,7 +155,7 @@ const TEXT = {
     missing: "Nicht im Lebenslauf gefunden",
     locationFits: "Wunschort oder Homeoffice",
     noAds: "Es sind noch keine Stellenanzeigen gespeichert.",
-    askInvalid: "Die Frage muss zwischen 3 und 500 Zeichen lang sein.",
+    askInvalid: "Die Nachricht darf höchstens 500 Zeichen lang sein.",
     webSearch: "Websuche",
     webHint: "Websuche an: Reichen die Anzeigen nicht, etwa bei Gehältern, sucht das Modell mit Tavily im Internet.",
     webNote: "Diese Angaben stammen aus dem Internet und wurden nicht geprüft.",
@@ -165,15 +166,16 @@ const TEXT = {
     noResponse: "Es kam keine Antwort. Prüfe, ob alle Docker-Dienste laufen, und versuche es noch einmal.",
   },
   en: {
-    intro: "The answers come from stored German job ads and name their sources.",
+    intro: "Ask about jobs, or just start chatting. Answers from German job ads name their sources.",
     modeMatch: "Match a CV",
     modeMarket: "Market overview",
     marketProgress: "Counting the ads.",
     questionExample: "Ask about jobs, places or skills",
-    note: "Each question is answered on its own. A language model writes the answers, and they can contain mistakes.",
+    searched: (question) => `Searched for: ${question}`,
+    note: "A language model writes the answers, and they can contain mistakes.",
     adsFrom: "Job ads from",
-    askProgress: "Checking the ads, usually 10 to 40 seconds",
-    webProgress: "Checking the ads, and the web if needed, usually 20 to 90 seconds",
+    askProgress: "One moment. Searching the ads usually takes 10 to 40 seconds",
+    webProgress: "One moment. Searching the ads and the web usually takes 20 to 90 seconds",
     examples: ["Are there jobs with home office in Berlin?", "Are there apprenticeships?",
                "Which jobs are there in marketing?"],
     profile: "CV as text",
@@ -193,7 +195,7 @@ const TEXT = {
     missing: "Not found in the CV",
     locationFits: "Preferred city or remote",
     noAds: "No job ads are stored yet.",
-    askInvalid: "The question must be 3 to 500 characters long.",
+    askInvalid: "The message can be up to 500 characters long.",
     webSearch: "Web search",
     webHint: "Web search on: if the ads aren't enough, for example about salaries, the model searches the web with Tavily.",
     webNote: "This information comes from the internet and wasn't checked.",
@@ -208,17 +210,19 @@ const TEXT = {
 // ---------- Chat ----------
 
 // Asks the API. An error's message is the key of the text that explains it.
-async function answer(question, { options, language, signal, progress }) {
+async function answer(question, { history, options, language, signal, progress }) {
   progress(t(options.web ? "webProgress" : "askProgress"));
   const response = await fetch("/ask", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ question, language, web: options.web }),
+    body: JSON.stringify({ question, history, language, web: options.web }),
     signal,
   });
   if (!response.ok) throw new Error({ 422: "askInvalid", 409: "noWebKey" }[response.status] ?? "noResponse");
-  const { answer: text, sources, web_pages: pages } = await response.json();
+  const { answer: text, sources, web_pages: pages, searched } = await response.json();
   return {
+    // Shown if the model completed a follow-up question before the search
+    searched: searched === question ? "" : searched,
     answer: text,
     sources: [
       ...sources.map((ad) => ({ name: String(ad.number), title: ad.title, place: `${ad.company}, ${ad.location}`, url: ad.url })),
@@ -232,6 +236,7 @@ const app = startApp({
   text: TEXT,
   answer,
   suggestions: () => [{ questions: t("examples") }],
+  label: (turn) => turn.searched ? t("searched")(turn.searched) : "",
   options: () => ({ web: $("web").checked }),
   modes: { market: showMarket },
   onLanguage: () => {

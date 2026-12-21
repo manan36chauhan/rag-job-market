@@ -8,14 +8,13 @@ from typing import Annotated, Literal
 import psycopg
 from fastapi import FastAPI, HTTPException, UploadFile
 from fastapi.responses import FileResponse
-from pydantic import BaseModel, StringConstraints
+from pydantic import BaseModel, Field, StringConstraints
 
-from app import agent
+from app.chatbot import Turn, reply
 from app.cv_reader import MAX_BYTES, CVReadError, read_cv
 from app.db import connect
 from app.market import stored_market_stats
 from app.match import match_jobs
-from app.rag import answer
 
 STATIC = Path(__file__).parent / "static"
 INDEX_PAGE = STATIC / "index.html"
@@ -28,13 +27,23 @@ app = FastAPI(
 )
 
 
+class EarlierTurn(BaseModel):
+    """An earlier question of the chat with its answer."""
+
+    question: Annotated[str, StringConstraints(max_length=500)]
+    answer: Annotated[str, StringConstraints(max_length=20000)]
+
+
 class AskRequest(BaseModel):
     """What the client sends. FastAPI rejects anything else with status 422."""
 
     question: Annotated[
-        str, StringConstraints(strip_whitespace=True, min_length=3, max_length=500)
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)
     ]
-    # The language of the answer: German or English
+    # The chat so far, oldest first. The server stores no chats, so the page sends
+    # it along. The model gets the last few turns (app/chatbot.py).
+    history: Annotated[list[EarlierTurn], Field(max_length=20)] = []
+    # The language of the page. Answers follow the language of the question.
     language: Literal["de", "en"] = "de"
     # Lets the agent search the web when the stored ads don't answer the
     # question (app/agent.py). Needs TAVILY_API_KEY and costs Tavily credits.
@@ -72,6 +81,9 @@ class AskResponse(BaseModel):
     sources: list[Source]
     # Only filled when web search was allowed.
     web_pages: list[WebPage] = []
+    # The question that was searched for: a follow-up is completed first. Empty
+    # if the answer needed no search, as for a greeting.
+    searched: str = ""
 
 
 @app.get("/", include_in_schema=False)
@@ -166,16 +178,14 @@ def cv_text(file: UploadFile) -> CVText:
 # thread, so a slow answer doesn't block other requests.
 @app.post("/ask")
 def ask(request: AskRequest) -> AskResponse:
-    """Answer a question with the stored job ads, and with the web if allowed."""
+    """Answer a message: with the job ads, with the web if allowed, or as a normal chat."""
     if request.web and not os.environ.get("TAVILY_API_KEY", "").strip():
         raise HTTPException(409, "Web search needs TAVILY_API_KEY in .env.")
     pages = []
     try:
-        if request.web:
-            # The agent decides itself whether it needs the web.
-            text, jobs = agent.answer(request.question, web_pages=pages, language=request.language)
-        else:
-            text, jobs = answer(request.question, request.language)
+        text, jobs, searched = reply(
+            request.question, [Turn(turn.question, turn.answer) for turn in request.history],
+            request.language, web_pages=pages if request.web else None)
     except (OSError, psycopg.OperationalError) as error:
         # Ollama or the database can't be reached, or took too long. The
         # details go to the log, not to the client.
@@ -197,6 +207,7 @@ def ask(request: AskRequest) -> AskResponse:
         ],
         web_pages=[WebPage(number=number, title=page.title, url=page.url)
                    for number, page in enumerate(pages, 1)],
+        searched=searched,
     )
 
 

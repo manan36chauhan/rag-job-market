@@ -64,6 +64,8 @@ flowchart LR
 | `app/static/chat.js` | The chat: sidebar, history, messages and input box; shared with the online demo |
 | `app/static/ui.js` | Icons, theme button and answers with their sources; shared with the online demo |
 | `app/digest.py` | Daily digest: loads new ads, matches them to a CV, writes drafts and emails you a summary |
+| `app/chatbot.py` | The chat: sorts messages, completes follow-up questions and answers small talk |
+| `app/chatbot_cases.json` | Test messages for the sorting |
 | `app/main.py` | Serves the web page and the API with FastAPI |
 | `app/static/index.html` | Web page in plain HTML, CSS and JavaScript |
 | `app/evaluate.py` | Measures the quality of the search and the answers |
@@ -103,12 +105,33 @@ docker compose run --rm app python -m app.db "Stelle als Softwareentwickler"
 The page works like the AI chats people know: a sidebar with earlier chats, the messages in the middle, and the input box at the bottom. Enter sends, Shift+Enter starts a new line. The details come from German road signs: the name stands on a yellow town sign, job ads carry a blue Autobahn number, and web pages a yellow Bundesstraße number. While the model works, the lane markings of a road move on. `app/static/chat.js`, `ui.js` and `theme.css` are shared with the online demo; after changing them, run `python -m app.export_demo --only-files`.
 
 - The last 50 chats are stored in the browser (`localStorage`), not on the server, and can be deleted. CVs are never part of them.
-- Each question is answered on its own. The model doesn't know the earlier messages of a chat yet.
 - Light and dark follow the system, or the button in the sidebar.
 - A long answer can be cancelled, a failed request repeated, and an answer copied. Cancelling only stops the waiting: the model still finishes the answer in the background.
 - Each page has its own address, such as `?tab=market`.
 - The page opens without contacting other servers, so it uses fonts that are already installed. A test checks this.
 - Animations are off for people who switched them off in their system.
+
+### Chat and follow-up questions
+
+The search behind the answers knows only the text of one question. In a chat, people also write "hi", ask about something else, or continue with "und in Berlin?". `app/chatbot.py` therefore sends each message through a short extra request to the model first. The model replies with JSON of a fixed shape:
+
+- **What is needed:** a search in the ads, a web search (only if it is switched on), or just a reply. Greetings and general questions are answered directly, without any ads.
+- **The complete question:** "und in Berlin?" after a question about data engineers becomes "Welche Stellen gibt es für Data Engineers in Berlin?". The page shows what was searched for.
+- **The language:** the answer follows the language of the question.
+
+The search and its prompt stay the same, so the evaluation results below still apply. If the model returns something unusable, the message counts as a question about jobs. The browser sends the earlier messages along, because the server stores no chats; the model gets the last 6 turns. In my test, greetings and short general questions took 1 to 2 seconds, and questions about jobs about 40 seconds.
+
+General answers come from the model's own knowledge. They have no sources and can be wrong or out of date. The prompt tells the model to say so when it is unsure, and to name no job offers without a search.
+
+```bash
+# Chat in the terminal
+docker compose run --rm app python -m app.chatbot
+
+# Test the sorting with 30 messages and the real model
+docker compose run --rm app python -m app.chatbot --check
+```
+
+All 30 test messages were sorted correctly. I wrote them myself together with the prompt, so this shows that the common cases work, not how often it fails with other people's messages.
 
 ### Match a CV
 
@@ -165,7 +188,7 @@ docker compose run --rm app python -m app.agent --web "Welche Firmen in Potsdam 
 
 The tool is off unless you add `--web`, so the evaluation stays repeatable and uses no credits. The model cites web pages as `[W1]`, separately from the stored ads, and has to say that this information comes from the internet. Web pages are treated as data: the prompt tells the model not to follow instructions in them. If the search fails, for example because the credits are used up, the model gets the error and answers without it.
 
-On the web page, the box "Auch im Internet suchen" / "Also search the web" under the question does the same: the question then goes to the agent with web search instead of the single search, and the answer lists the web pages it cites. Without a key, the page says how to set one up. Restart the app with `docker compose up -d app` after adding the key, because `docker compose restart` doesn't read `.env` again.
+On the web page, the button "Websuche" / "Web search" in the input box does the same: the question then goes to the agent with web search instead of the single search, and the answer lists the web pages it cites. Without a key, the page says how to set one up. Restart the app with `docker compose up -d app` after adding the key, because `docker compose restart` doesn't read `.env` again.
 
 Once, in a test, the model wrote `[W1]` in an English answer without having searched at all. The prompt now forbids that, and the page also checks it: if the answer cites a web page that wasn't fetched, it shows a warning that those statements have no source. In two more runs of the same question, it searched each time.
 
@@ -363,7 +386,7 @@ docker compose run --rm app python -m app.evaluate --agent
 
 The demo is a static page, so it needs no server and costs nothing to host. `docs/search.js` does the search and the CV matching in the browser, with a compressed version of the same embedding model (a download of about 135 MB). A CV therefore never leaves the visitor's computer. The browser runs the hybrid search without the reranker, which would be another large download. Before the reranker was added, the browser version ranked the ads in the same order as the Python version, for all 20 questions in German and in English.
 
-The language model is too large for a browser, so the page shows recorded answers to the 20 evaluation questions, in German and in English. Each one is marked with its recording date. Any other question runs the live search and shows the five most similar ads. `app/export_demo.py` contains the English questions and records both versions.
+The language model is too large for a browser, so the page shows recorded answers to the 20 evaluation questions, in German and in English. Each one is marked with its recording date. Any other question runs the live search and shows the five most similar ads. Greetings get a fixed reply that explains that no language model runs there. `app/export_demo.py` contains the English questions and records both versions.
 
 All 20 recorded answers cite exactly the expected ads, in German and in English. Before the reranker, 2 English answers missed. For "Are there trade jobs with a company car?", the electrician's ad wasn't among the 10 ads found, so the model said it found nothing. The ads are German, so the keyword search can't match English words such as "company car" with "Firmenwagen". The reranker moved that ad from 11th to 7th place.
 

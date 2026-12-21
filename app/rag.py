@@ -48,27 +48,31 @@ def build_prompt(question: str, jobs: list[tuple]) -> str:
     return "\n\n".join(ads) + f"\n\nFrage: {question}"
 
 
-def chat(messages: list[dict], tools: list[dict] | None = None) -> dict:
+def chat(messages: list[dict], tools: list[dict] | None = None, *, think: bool = True,
+         temperature: float = 1.0, schema: dict | None = None) -> dict:
     """Send a conversation to Ollama and return the model's next message.
 
-    To use another provider, such as Claude, start with this function.
+    With think, the model reasons before it answers. This takes longer, but without
+    it the model said "nothing found" before it had compared the ads. With schema,
+    the content is JSON of that shape. To use another provider, such as Claude,
+    start with this function.
     """
     body = {
         "model": os.environ["OLLAMA_MODEL"],
         "messages": messages,
         "tools": tools or [],
         "stream": False,  # return the whole answer at once
-        # Let the model reason before it answers. This takes longer, but without
-        # it the model said "nothing found" before it had compared the ads.
-        "think": True,
+        "think": think,
         "options": {
-            # Lower values made the model repeat itself endlessly while reasoning.
-            "temperature": 1.0,
+            # Below 1, the model repeated itself endlessly while reasoning.
+            "temperature": temperature,
             "num_ctx": CONTEXT_TOKENS,
             # Stops a runaway answer. Includes the reasoning.
             "num_predict": MAX_ANSWER_TOKENS,
         },
     }
+    if schema:
+        body["format"] = schema
     request = urllib.request.Request(
         f"{os.environ['OLLAMA_URL']}/api/chat",
         data=json.dumps(body).encode(),

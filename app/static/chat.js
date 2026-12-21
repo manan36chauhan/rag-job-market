@@ -115,7 +115,7 @@ const newChat = () => ({ id: `${Date.now()}-${Math.random().toString(36).slice(2
 
 // What a page passes in:
 //   text         its own texts, { de, en }; they win over the ones above
-//   answer       async (question, { options, language, signal, progress }) => part of a turn
+//   answer       async (question, { history, options, language, signal, progress }) => part of a turn
 //   suggestions  () => [{ title, questions, folded }] for the start page
 //   options      () => settings kept with the question, such as { web: true }
 //   label        (turn) => a line above the answer, or ""
@@ -229,12 +229,15 @@ export function startApp({ text, answer, suggestions, options = () => ({}), labe
   function showButtons() {
     $("send").hidden = pending !== null;
     $("stop").hidden = pending === null;
-    $("send").disabled = $("question").value.trim().length < 3;
+    $("send").disabled = $("question").value.trim() === "";
   }
 
   // ---------- Asking ----------
 
   async function run(itsChat, turn) {
+    // What was said before, so that the model understands "and in Berlin?"
+    const history = itsChat.turns.slice(0, itsChat.turns.indexOf(turn)).filter((earlier) => !earlier.error)
+      .map((earlier) => ({ question: earlier.question, answer: earlier.answer })).slice(-10);
     const stop = new AbortController();
     const mine = { chat: itsChat, turn, stop, text: "", started: Date.now() };
     pending = mine;
@@ -259,7 +262,7 @@ export function startApp({ text, answer, suggestions, options = () => ({}), labe
       const stopped = new Promise((_, reject) => {
         stop.signal.addEventListener("abort", () => reject(new Error("cancelled")));
       });
-      const work = answer(turn.question, { options: turn.options, language, signal: stop.signal, progress });
+      const work = answer(turn.question, { history, options: turn.options, language, signal: stop.signal, progress });
       Object.assign(turn, await Promise.race([work, stopped]));
       delete turn.error;
     } catch (error) {
@@ -283,7 +286,7 @@ export function startApp({ text, answer, suggestions, options = () => ({}), labe
   }
 
   function ask(question) {
-    if (pending || question.length < 3) return;
+    if (pending || !question) return;
     const turn = { question, options: options() };
     chat.turns.push(turn);
     $("question").value = "";
