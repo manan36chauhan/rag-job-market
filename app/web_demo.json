@@ -1,0 +1,66 @@
+{
+  "pages": [
+    {
+      "title": "Über uns | Isar Muster AI GmbH",
+      "url": "https://isar-muster-ai.example.org/ueber-uns",
+      "text": "Die Isar Muster AI GmbH wurde 2019 von Lena Beispiel und Tarek Muster in München gegründet. Heute arbeiten 45 Menschen an Assistenzsystemen für den Kundendienst. Unser Büro liegt im Werksviertel."
+    },
+    {
+      "title": "Isar Muster AI eröffnet zweites Büro in Augsburg",
+      "url": "https://nachrichten.example.org/isar-muster-ai-augsburg",
+      "text": "Das Münchner Unternehmen Isar Muster AI eröffnet im Frühjahr ein zweites Büro in Augsburg. Dort sollen zehn neue Stellen in der Entwicklung entstehen."
+    },
+    {
+      "title": "So bewirbst du dich | Musterwerk Software GmbH",
+      "url": "https://musterwerk-software.example.org/karriere/bewerbung",
+      "text": "Unser Bewerbungsprozess hat drei Schritte: ein Telefongespräch von 20 Minuten, eine kleine Programmieraufgabe für zu Hause und ein Gespräch mit dem Team in Berlin. Ein Anschreiben brauchst du nicht. Zwei Wochen nach deiner Bewerbung hast du eine Antwort."
+    },
+    {
+      "title": "Erfahrungen mit der Musterwerk Software GmbH als Arbeitgeber",
+      "url": "https://arbeitgeber.example.org/musterwerk-software",
+      "text": "Mitarbeitende loben das Team und die flexiblen Zeiten. Kritisiert wird, dass Entscheidungen manchmal lange dauern."
+    },
+    {
+      "title": "AI Engineer (m/w/d) in Potsdam | Beispiel Klimadaten GmbH",
+      "url": "https://klimadaten.example.org/jobs/ai-engineer-potsdam",
+      "text": "Für unseren Standort in Potsdam suchen wir einen AI Engineer. Du entwickelst mit Python Modelle, die Wetterdaten auswerten. Zwei Tage Homeoffice pro Woche sind möglich. Berufseinsteiger sind willkommen."
+    },
+    {
+      "title": "Machine Learning Engineer Potsdam | Havel Muster Robotik GmbH",
+      "url": "https://havel-robotik.example.org/karriere/ml-engineer",
+      "text": "Die Havel Muster Robotik GmbH in Potsdam sucht einen Machine Learning Engineer für die Bilderkennung von Robotern. Erwartet werden zwei Jahre Erfahrung mit PyTorch."
+    },
+    {
+      "title": "Musterhafen Logistik AG: Zahlen und Fakten",
+      "url": "https://musterhafen-logistik.example.org/fakten",
+      "text": "Die Musterhafen Logistik AG betreibt zwei Terminals im Hamburger Hafen und beschäftigt 800 Menschen."
+    },
+    {
+      "title": "Kletterausrüstung im Vergleich",
+      "url": "https://klettern.example.org/ausruestung",
+      "text": "Wir haben Seile, Gurte und Schuhe von fünf Herstellern verglichen, darunter Muster Sportartikel."
+    }
+  ],
+  "questions": [
+    {
+      "de": "Welche Stellen als AI Engineer gibt es in Potsdam?",
+      "en": "Which AI engineer jobs are there in Potsdam?",
+      "expected": ["https://klimadaten.example.org/jobs/ai-engineer-potsdam"]
+    },
+    {
+      "de": "Wie läuft die Bewerbung bei der Musterwerk Software GmbH ab?",
+      "en": "What is the application process at Musterwerk Software GmbH?",
+      "expected": ["https://musterwerk-software.example.org/karriere/bewerbung"]
+    },
+    {
+      "de": "Wer hat die Isar Muster AI GmbH gegründet, und wie viele Menschen arbeiten dort?",
+      "en": "Who founded Isar Muster AI GmbH, and how many people work there?",
+      "expected": ["https://isar-muster-ai.example.org/ueber-uns"]
+    },
+    {
+      "de": "Wie viele Anzeigen gibt es in Hamburg?",
+      "en": "How many ads are there in Hamburg?",
+      "expected": []
+    }
+  ]
+}

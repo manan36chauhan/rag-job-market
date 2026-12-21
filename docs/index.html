@@ -115,6 +115,8 @@
   #answer > :last-child { margin-bottom: 0; }
   #answer ul { padding-left: 1.2rem; }
   #answer li + li { margin-top: .35rem; }
+  #steps { margin: 0 0 1rem; padding-left: 1.4rem; font-size: .925rem; }
+  #steps code { overflow-wrap: anywhere; color: var(--muted); }
 
   .ads { margin: 0; padding: 0; list-style: none; }
   .ads li { display: flex; gap: .85rem; padding: .75rem 0; border-top: 1px solid var(--line); }
@@ -163,6 +165,7 @@
 
   <div class="modes" id="modes">
     <button type="button" data-mode="ask" aria-pressed="true" data-text="modeAsk"></button>
+    <button type="button" data-mode="web" aria-pressed="false" data-text="modeWeb"></button>
     <button type="button" data-mode="search" aria-pressed="false" data-text="modeSearch"></button>
     <button type="button" data-mode="match" aria-pressed="false" data-text="modeMatch"></button>
     <button type="button" data-mode="market" aria-pressed="false" data-text="modeMarket"></button>
@@ -175,6 +178,12 @@
       <summary data-text="moreQuestions"></summary>
       <div class="examples" id="more-questions"></div>
     </details>
+  </div>
+
+  <!-- Recorded: a live web search would need a server that keeps the key secret -->
+  <div id="web-mode" hidden>
+    <p class="hint" id="web-recorded"></p>
+    <div class="examples" id="web-questions"></div>
   </div>
 
   <div id="search-mode" hidden>
@@ -209,6 +218,7 @@
 
   <section id="result" hidden>
     <h2 id="result-title" tabindex="-1"></h2>
+    <ol id="steps" hidden></ol>
     <div id="answer"></div>
     <p class="hint" id="result-hint"></p>
     <ul class="ads" id="ads"></ul>
@@ -231,7 +241,7 @@
 <footer data-text="footer"></footer>
 
 <script type="module">
-import { ads, answers, exampleDigest, loadModel, market, matchJobs, profiles, recordedOn, searchAds } from "./search.js";
+import { ads, answers, exampleDigest, loadModel, market, matchJobs, profiles, recordedOn, searchAds, web } from "./search.js";
 import { CVReadError, readCv } from "./cv-reader.js";
 import { renderDashboard } from "./dashboard.js";
 
@@ -248,6 +258,14 @@ const TEXT = {
     notice: "Alle Anzeigen und Firmen hier sind erfunden. Das vollständige Projekt durchsucht echte Anzeigen und läuft auf dem eigenen Rechner.",
     modeAsk: "Antworten ansehen",
     modeSearch: "Anzeigen suchen",
+    modeWeb: "Websuche",
+    webRecorded: (date) => "Reichen die Anzeigen nicht, darf das Modell im Internet suchen. Ob es das tut, entscheidet es selbst. "
+      + `Das hier sind Beispiele mit erfundenen Webseiten, aufgezeichnet am ${date}. Die Schritte und Antworten stammen vom echten Agenten. `
+      + "Die Suche im echten Internet läuft nur im vollständigen Projekt, weil sie einen geheimen Schlüssel braucht.",
+    tools: { search_jobs: "Anzeigen durchsucht", count_jobs: "Anzeigen gezählt", read_job: "Anzeige gelesen", search_web: "Im Web gesucht" },
+    webCited: "Diese Quellen nennt die Antwort. Webseiten mit W sind erfunden:",
+    webNone: "Die Antwort nennt keine einzelne Anzeige oder Webseite.",
+    readPage: "Webseite lesen",
     modeMatch: "Lebenslauf abgleichen",
     modeMarket: "Marktüberblick",
     recorded: (date) => "Wähle eine Frage. Die Antworten hat Gemma 4 12B auf meinem Rechner geschrieben. "
@@ -281,7 +299,7 @@ const TEXT = {
     localFeatures: [
       ["Antworten live", "Gemma 4 12B beantwortet jede Frage über Ollama auf der eigenen Grafikkarte. Hier sind die Antworten aufgezeichnet."],
       ["Reranker", "Ein Cross-Encoder sortiert die 20 besten Treffer noch einmal. Hier fehlt er, weil er ein weiterer großer Download wäre."],
-      ["Agent mit Websuche", "Das Modell entscheidet selbst, ob es die Datenbank durchsucht, Anzeigen zählt oder im Web sucht."],
+      ["Agent mit Websuche", "Das Modell entscheidet selbst, ob es die Datenbank durchsucht, Anzeigen zählt oder im echten Internet sucht. Hier gibt es aufgezeichnete Beispiele."],
       ["Bewerbungsentwürfe", "Für die passendsten Stellen schreibt das Modell Anschreiben, nur mit Angaben aus dem Lebenslauf."],
       ["E-Mail mit Bestätigung", "Eine fertige Bewerbung wird erst gesendet, wenn man „ja“ eintippt."],
       ["Täglicher Stellen-Digest", "Jeden Morgen: neue echte Anzeigen laden, mit dem Lebenslauf abgleichen, Entwürfe schreiben und die Übersicht an die eigene Adresse mailen. An Firmen geht nichts."],
@@ -312,6 +330,14 @@ const TEXT = {
     notice: "All ads and companies on this page are made up. Like real ads in Germany, they are in German. The full project searches real ads and runs on your own computer.",
     modeAsk: "See answers",
     modeSearch: "Search ads",
+    modeWeb: "Web search",
+    webRecorded: (date) => "If the ads aren't enough, the model may search the web. It decides itself whether to do so. "
+      + `These are examples with made-up web pages, recorded on ${date}. The steps and answers come from the real agent. `
+      + "Searching the real web only works in the full project, because it needs a secret key.",
+    tools: { search_jobs: "Searched the ads", count_jobs: "Counted ads", read_job: "Read an ad", search_web: "Searched the web" },
+    webCited: "The answer cites these sources. Web pages marked W are made up:",
+    webNone: "The answer cites no single ad or web page.",
+    readPage: "Read the page",
     modeMatch: "Match a CV",
     modeMarket: "Market overview",
     recorded: (date) => "Choose a question. The answers were written by Gemma 4 12B on my computer. "
@@ -345,7 +371,7 @@ const TEXT = {
     localFeatures: [
       ["Live answers", "Gemma 4 12B answers each question through Ollama on your own graphics card. Here, the answers are recorded."],
       ["Reranker", "A cross-encoder sorts the 20 best results again. It is left out here because it would be another large download."],
-      ["Agent with web search", "The model decides itself whether to search the database, count ads or search the web."],
+      ["Agent with web search", "The model decides itself whether to search the database, count ads or search the real web. Here, there are recorded examples."],
       ["Application drafts", "For the jobs that fit best, the model writes cover letters, using only facts from the CV."],
       ["Email with confirmation", "A finished application is only sent after you type \u201cja\u201d."],
       ["Daily job digest", "Every morning: load new real ads, match them to the CV, write drafts and email the summary to your own address. Nothing goes to companies."],
@@ -386,13 +412,17 @@ function setLanguage(chosen) {
     button.setAttribute("aria-pressed", button.dataset.language === chosen);
   }
   showQuestions();
+  showWebQuestions();
   showLocal();
   if (!$("market-mode").hidden) renderDashboard($("market-mode"), market, language);
   // Results stay in the language they were made in, so they are removed.
   clearResult();
 }
 
-const CITATION = /\[(\d+(?:\s*,\s*\d+)*)\]/g;
+// [1] names an ad, [W1] a web page.
+const CITATION = /\[(W?\d+(?:\s*,\s*W?\d+)*)\]/g;
+const citations = (answer) => new Set(
+  [...answer.matchAll(CITATION)].flatMap((match) => match[1].split(",").map((name) => name.trim())));
 
 // All text is added with textContent, never as HTML. The ads and the answer
 // come from outside, so they must not be able to insert code into the page.
@@ -403,14 +433,15 @@ function element(tag, text = "", className = "") {
   return node;
 }
 
-// Adds one line of the answer: **bold** text, and [1] as a link to the ad.
+// Adds one line of the answer: **bold** text, and [1] or [W1] as a link to
+// its source. "numbers" are the sources listed below the answer.
 function addLine(parent, line, numbers) {
-  for (const part of line.split(/(\*\*.+?\*\*|\[\d+(?:\s*,\s*\d+)*\])/)) {
+  for (const part of line.split(/(\*\*.+?\*\*|\[W?\d+(?:\s*,\s*W?\d+)*\])/)) {
     if (/^\*\*.+\*\*$/.test(part)) {
       addLine(parent.appendChild(element("strong")), part.slice(2, -2), numbers);
-    } else if (/^\[\d/.test(part)) {
+    } else if (/^\[W?\d/.test(part)) {
       parent.append("[");
-      part.slice(1, -1).split(",").map(Number).forEach((number, index) => {
+      part.slice(1, -1).split(",").map((name) => name.trim()).forEach((number, index) => {
         if (index) parent.append(", ");
         if (!numbers.has(number)) return parent.append(number);
         const link = element("a", number);
@@ -460,6 +491,7 @@ function showResult(title, hint, items) {
 }
 
 function clearResult() {
+  $("steps").hidden = true;
   $("result").hidden = true;
   $("answer").hidden = true;
   $("status").textContent = "";
@@ -481,16 +513,22 @@ function showLocal() {
 
 // ---------- Recorded answers ----------
 
+// The cited ads, in the order of their numbers.
+function citedAds(cited, ids) {
+  return ids.map((id, index) => [String(index + 1), ads.find((ad) => ad.id === id)])
+    .filter(([number]) => cited.has(number))
+    .map(([number, ad]) => {
+      const item = adItem(ad, number, "number");
+      item.id = `ad-${number}`;
+      return item;
+    });
+}
+
 function showRecorded({ question, answer, ads: ids }) {
   clearResult();
-  const cited = new Set(
-    [...answer.matchAll(CITATION)].flatMap((match) => match[1].split(",").map(Number)));
-  const items = [...cited].sort((a, b) => a - b).filter((number) => ids[number - 1]).map((number) => {
-    const item = adItem(ads.find((ad) => ad.id === ids[number - 1]), number, "number");
-    item.id = `ad-${number}`;
-    return item;
-  });
-  showAnswer(answer, cited);
+  const cited = citations(answer);
+  const items = citedAds(cited, ids);
+  showAnswer(answer, new Set([...cited].filter((number) => ids[number - 1])));
   $("answer").hidden = false;
   showResult(question, t(items.length ? "cited" : "noneCited")(ids.length), items);
   $("result-title").focus();
@@ -511,6 +549,51 @@ function showQuestions() {
     button.type = "button";
     button.addEventListener("click", () => showRecorded(recorded));
   });
+}
+
+// ---------- Recorded web search ----------
+
+// A made-up web page. Its address leads nowhere, so it is shown as text.
+function pageItem(page, name) {
+  const item = element("li");
+  item.id = `ad-${name}`;
+  const text = element("div");
+  text.append(element("div", page.title, "title"), element("div", new URL(page.url).hostname, "place"));
+  const details = text.appendChild(element("details"));
+  details.append(element("summary", t("readPage")), element("p", page.text));
+  item.append(element("span", name, "number"), text);
+  return item;
+}
+
+function showWebAnswer({ question, answer, steps, ads: ids, pages }) {
+  clearResult();
+  // Each step looks like search_web({"query": "..."}).
+  $("steps").replaceChildren(...steps.map((step) => {
+    const [, tool, input] = step.match(/^(\w+)\((.*)\)$/s);
+    const values = Object.values(JSON.parse(input)).filter((value) => typeof value !== "boolean");
+    const item = element("li", `${t("tools")[tool] ?? tool}${values.length ? ": " : ""}`);
+    if (values.length) item.append(element("code", values.join(", ")));
+    return item;
+  }));
+  $("steps").hidden = steps.length === 0;
+  const cited = citations(answer);
+  const items = [...citedAds(cited, ids), ...pages.map((page, index) => [page, `W${index + 1}`])
+    .filter(([, name]) => cited.has(name)).map(([page, name]) => pageItem(page, name))];
+  showAnswer(answer, new Set(items.map((item) => item.id.slice(3))));
+  $("answer").hidden = false;
+  showResult(question, t(items.length ? "webCited" : "webNone"), items);
+  $("result-title").focus();
+}
+
+function showWebQuestions() {
+  const date = new Date(web.recordedOn).toLocaleDateString(t("locale"), { dateStyle: "long", timeZone: "UTC" });
+  $("web-recorded").textContent = t("webRecorded")(date);
+  $("web-questions").replaceChildren(...web.answers[language].map((recorded) => {
+    const button = element("button", recorded.question);
+    button.type = "button";
+    button.addEventListener("click", () => showWebAnswer(recorded));
+    return button;
+  }));
 }
 
 // ---------- Live search and CV matching ----------
@@ -595,7 +678,7 @@ $("modes").addEventListener("click", (event) => {
   const { mode } = event.target.dataset;
   if (!mode) return;
   for (const button of $("modes").children) button.setAttribute("aria-pressed", button === event.target);
-  for (const name of ["ask", "search", "match", "market"]) $(`${name}-mode`).hidden = name !== mode;
+  for (const name of ["ask", "web", "search", "match", "market"]) $(`${name}-mode`).hidden = name !== mode;
   clearResult();
   if (mode === "market") renderDashboard($("market-mode"), market, language);
 });

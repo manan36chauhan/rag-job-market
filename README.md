@@ -65,6 +65,7 @@ flowchart LR
 | `app/static/index.html` | Web page in plain HTML, CSS and JavaScript |
 | `app/evaluate.py` | Measures the quality of the search and the answers |
 | `app/export_demo.py` | Prepares the data for the online demo |
+| `app/web_demo.json` | Made-up web pages and questions for the web search examples in the demo |
 | `docs/` | Online demo: a static page for GitHub Pages |
 
 ## Getting started
@@ -355,13 +356,15 @@ Cities can be named in either language: a question about "Munich" finds ads in "
 
 A CV can also be uploaded as a PDF or photo in the demo. `docs/cv-reader.js` does the same steps as `app/cv_reader.py`, in the browser: pdf.js reads PDFs with text, and scans and photos are turned grey, enlarged and given more contrast on a canvas, then read with tesseract.js, the same Tesseract engine compiled for browsers (about 10 MB, loaded at the first upload). The file never leaves the computer. In my test, it read a photo with the same two mistakes as the Python version ("FastAPl", "Al Engineer").
 
+The tab "Websuche" / "Web search" shows recorded examples of the agent. A live web search would need a server, because a static page can't keep the Tavily key secret. The web pages are made up, like the ads, so no real search results are published (`app/web_demo.json`, with `example.org` addresses). Only the search service is replaced: the agent really chose the steps and wrote the answers. One question can be answered from the ads alone, to show that the agent doesn't always search the web. A test checks that each answer cites the expected page.
+
 The section "Runs locally only" lists what needs a server, a graphics card or an email account, with an example of the daily digest. `app/export_demo.py` creates that example with the digest code, from the made-up ads.
 
 ```bash
 # Update the data of the demo, including new answers
 docker compose run --rm -v "${PWD}/docs:/code/docs" app python -m app.export_demo
 
-# Keep the recorded answers and update only the rest
+# Keep the recorded answers, including the web search, and update only the rest
 docker compose run --rm -v "${PWD}/docs:/code/docs" app python -m app.export_demo --keep-answers
 
 # Open the demo locally at http://127.0.0.1:8080

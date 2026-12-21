@@ -6,13 +6,14 @@ to the evaluation questions. Run this again after changing one of them.
 """
 
 import json
+import re
 import sys
 
 import numpy as np
 from datetime import date
 from pathlib import Path
 
-from app import digest, hybrid, match
+from app import agent, digest, hybrid, match
 from app.apply import OUTPUT_FOLDER, file_name
 from app.db import COUNTRIES, GERMAN_CITY_NAMES, REMOTE_LOCATIONS, connect
 from app.embeddings import embed
@@ -20,11 +21,17 @@ from app.evaluate import DATA, cited_numbers, load_ads, use_eval_database
 from app.market import field_stats, market_stats
 from app.ingest import MAX_TOKENS, split_into_chunks
 from app.rag import NO_ANSWERS, answer
+from app.web_search import WebResult
 
 OUTPUT = Path("docs/demo-data.json")
 # The charts of the dashboard, shared by the web page and the demo.
 DASHBOARD = Path("app/static/dashboard.js")
 DASHBOARD_COPY = Path("docs/dashboard.js")
+
+# Made-up web pages and questions for the web search examples. The demo shows no
+# real search results: the key must stay private, and like the ads, the pages
+# are invented so that nobody's texts are published.
+WEB_DATA = json.loads(Path(__file__).with_name("web_demo.json").read_text(encoding="utf-8"))
 
 # The evaluation questions in English, for the English version of the demo.
 QUESTIONS_EN = {
@@ -139,20 +146,68 @@ def record_answers(language: str) -> list[dict]:
     return recorded
 
 
+def search_made_up_web(query: str, max_results: int = 5) -> list[WebResult]:
+    """Stands in for app/web_search.py: the made-up pages closest in meaning."""
+    pages = [WebResult(page["title"], page["url"], page["text"]) for page in WEB_DATA["pages"]]
+    similarities = embed([f"{page.title}\n{page.text}" for page in pages]) @ embed([query])[0]
+    return [pages[index] for index in np.argsort(-similarities)[:max_results]]
+
+
+def web_problem(text: str, pages: list[WebResult], expected: list[str]) -> str:
+    """What is wrong with a web search answer, or "" if it is good."""
+    if text in NO_ANSWERS.values():
+        return "no answer"
+    cited = {int(number) for number in re.findall(r"\bW(\d+)\b", text)}
+    if any(not 1 <= number <= len(pages) for number in cited):
+        return "cites a page that was never fetched"
+    if missing := set(expected) - {pages[number - 1].url for number in cited}:
+        return f"doesn't cite {', '.join(sorted(missing))}"
+    if pages and not expected:
+        return "searched the web although the ads were enough"
+    return ""
+
+
+def record_web_answers(language: str) -> list[dict]:
+    """Let the agent (app/agent.py) answer with the made-up ads and web pages.
+
+    Keeps the answer, the tools it chose and what it found, and prints whether
+    the answer is as expected. A failure is recorded too, not hidden.
+    """
+    use_eval_database()
+    load_ads()
+    agent.search_web = search_made_up_web  # only in this process
+    recorded = []
+    for case in WEB_DATA["questions"]:
+        pages, steps = [], []
+        text, jobs = agent.answer(case[language], trace=lambda line: steps.append(line.split(" -> ")[0]),
+                                  web_pages=pages, language=language)
+        recorded.append({"question": case[language], "answer": text, "steps": steps,
+                         "ads": [job[3] for job in jobs], "pages": [page._asdict() for page in pages]})
+        problem = web_problem(text, pages, case["expected"])
+        print(f"  {'FAIL ' + problem + ':' if problem else 'ok  '} {case[language]}", flush=True)
+    return recorded
+
+
 # Usage: python -m app.export_demo [--keep-answers]
 if __name__ == "__main__":
     if "--keep-answers" in sys.argv:
         old = json.loads(OUTPUT.read_text(encoding="utf-8"))
         recorded_on, answers = old["recordedOn"], old["answers"]
+        web = old.get("web")
     else:
         recorded_on = date.today().isoformat()
         answers = {language: record_answers(language) for language in ("de", "en")}
+        web = None
+    if web is None:
+        web = {"recordedOn": date.today().isoformat(),
+               "answers": {language: record_web_answers(language) for language in ("de", "en")}}
     data = {
         "settings": export_settings(),
         "ads": (ads := export_ads()),
         "profiles": [{"profile": p["profile"], "city": p["city"]} for p in DATA["profiles"]],
         "recordedOn": recorded_on,
         "answers": answers,
+        "web": web,
         "exampleDigest": example_digest(date.today()),
         # The made-up ads have no dates, so the demo has no chart of new ads per day.
         # The fields come from the classifier trained on the real ads, if it was trained.

@@ -3,9 +3,11 @@
 import json
 
 from app.evaluate import DATA
-from app.export_demo import DASHBOARD, DASHBOARD_COPY, OUTPUT, QUESTIONS_EN, export_settings
+from app.export_demo import (DASHBOARD, DASHBOARD_COPY, OUTPUT, QUESTIONS_EN, WEB_DATA,
+                             export_settings, web_problem)
 from app.market import market_stats
 from app.rag import NO_ANSWERS
+from app.web_search import WebResult
 
 # If one of these tests fails, run: python -m app.export_demo (see the README)
 DEMO = json.loads(OUTPUT.read_text(encoding="utf-8"))
@@ -38,3 +40,24 @@ def test_market_numbers_are_up_to_date():
 
 def test_demo_uses_the_same_charts_as_the_web_page():
     assert DASHBOARD_COPY.read_text("utf-8") == DASHBOARD.read_text("utf-8")
+
+
+def test_web_examples_are_made_up_and_good():
+    made_up = {page["url"]: page for page in WEB_DATA["pages"]}
+    # example.org is reserved for examples, so no real site is named.
+    assert all(url.split("/")[2].endswith(".example.org") for url in made_up)
+    for language in ("de", "en"):
+        recorded = DEMO["web"]["answers"][language]
+        assert [r["question"] for r in recorded] == [q[language] for q in WEB_DATA["questions"]]
+        for record, case in zip(recorded, WEB_DATA["questions"]):
+            assert all(made_up[page["url"]] == page for page in record["pages"])
+            pages = [WebResult(**page) for page in record["pages"]]
+            assert web_problem(record["answer"], pages, case["expected"]) == ""
+
+
+def test_bad_web_answers_are_noticed():
+    page = WebResult("Titel", "https://a.example.org", "Text")
+    assert web_problem("Ja [W1].", [page], [page.url]) == ""
+    assert "never fetched" in web_problem("Ja [W1].", [], [])
+    assert "doesn't cite" in web_problem("Ja.", [page], [page.url])
+    assert "enough" in web_problem("Vier.", [page], [])
