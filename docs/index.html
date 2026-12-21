@@ -15,64 +15,71 @@
 <script>
   const savedTheme = localStorage.getItem("theme");
   if (savedTheme) document.documentElement.dataset.theme = savedTheme;
+  if (localStorage.getItem("sidebar") === "closed") document.documentElement.classList.add("side-closed");
 </script>
 </head>
 <body>
-<a class="skip" href="#modes" data-text="skip"></a>
-<main>
-  <!-- The page's text is in TEXT below. data-text and the other data- attributes
-       name the entry that fills each element. -->
-  <div class="topbar">
+<a class="skip" href="#content" data-text="skip"></a>
+
+<!-- The page's text is in TEXT below and in chat.js. data-text and the other
+     data- attributes name the entry that fills each element. -->
+<aside id="sidebar">
+  <div class="sign" data-text="title"></div>
+  <nav id="modes">
+    <button type="button" data-mode="ask" data-icon="plus"><span data-text="newChat"></span></button>
+    <button type="button" data-mode="match" data-icon="file"><span data-text="modeMatch"></span></button>
+    <button type="button" data-mode="market" data-icon="chart"><span data-text="modeMarket"></span></button>
+    <button type="button" data-mode="local" data-icon="computer"><span data-text="modeLocal"></span></button>
+  </nav>
+  <section id="history-section" hidden>
+    <div class="history-head">
+      <h2 data-text="history"></h2>
+      <button type="button" id="delete-all" data-text="deleteAll"></button>
+    </div>
+    <ul id="history"></ul>
+    <p class="hint" data-text="historyNote"></p>
+  </section>
+  <div class="settings">
     <div class="languages" id="languages">
       <button type="button" data-language="de" lang="de">Deutsch</button>
       <button type="button" data-language="en" lang="en">English</button>
     </div>
     <button type="button" id="theme"></button>
   </div>
+</aside>
+<div id="shade"></div>
+
+<main id="content" tabindex="-1">
+  <header class="bar">
+    <button type="button" class="icon" id="menu" data-icon="menu" data-label="menu" aria-controls="sidebar"></button>
+    <span data-text="title"></span>
+  </header>
   <noscript>Diese Seite braucht JavaScript. / This page needs JavaScript.</noscript>
-  <div class="hero">
-    <div class="sign">
-      <h1 data-text="title"></h1>
-      <p data-text="signLine"></p>
+  <!-- What the program is doing, for screen readers -->
+  <div class="for-readers" id="announce" role="status"></div>
+
+  <section id="ask-mode">
+    <div id="welcome">
+      <h1 data-text="greeting"></h1>
+      <p data-text="notice"></p>
     </div>
-    <p class="intro"><span data-text="introStart"></span>
-      <a href="https://github.com/manan36chauhan/rag-job-market" data-text="introLink"></a><span data-text="introEnd"></span></p>
-  </div>
-  <p class="notice" data-text="notice"></p>
+    <div id="thread"></div>
+    <div class="dock">
+      <form id="composer">
+        <textarea id="question" rows="1" maxlength="500" autocomplete="off"
+                  data-label="question" data-placeholder="questionExample"></textarea>
+        <div class="tools">
+          <button id="send" data-icon="send" data-label="send" disabled></button>
+          <button type="button" id="stop" data-icon="stop" data-label="stop" hidden></button>
+        </div>
+      </form>
+      <div id="suggestions"></div>
+      <p class="hint" data-text="note"></p>
+    </div>
+  </section>
 
-  <div class="modes" id="modes">
-    <button type="button" data-mode="ask" aria-pressed="true" data-text="modeAsk"></button>
-    <button type="button" data-mode="web" aria-pressed="false" data-text="modeWeb"></button>
-    <button type="button" data-mode="search" aria-pressed="false" data-text="modeSearch"></button>
-    <button type="button" data-mode="match" aria-pressed="false" data-text="modeMatch"></button>
-    <button type="button" data-mode="market" aria-pressed="false" data-text="modeMarket"></button>
-  </div>
-
-  <div id="ask-mode">
-    <p class="hint" id="recorded"></p>
-    <div class="examples" id="questions"></div>
-    <details class="more">
-      <summary data-text="moreQuestions"></summary>
-      <div class="examples" id="more-questions"></div>
-    </details>
-  </div>
-
-  <!-- Recorded: a live web search would need a server that keeps the key secret -->
-  <div id="web-mode" hidden>
-    <p class="hint" id="web-recorded"></p>
-    <div class="examples" id="web-questions"></div>
-  </div>
-
-  <div id="search-mode" hidden>
-    <form id="search-form">
-      <input id="query" data-label="search" data-placeholder="searchExample"
-             minlength="3" maxlength="500" required autocomplete="off">
-      <button data-text="search"></button>
-    </form>
-    <p class="hint" data-text="searchHint"></p>
-  </div>
-
-  <div id="match-mode" hidden>
+  <section class="page" id="match-mode" hidden>
+    <h1 data-text="modeMatch"></h1>
     <form id="match-form" class="stacked">
       <label for="profile" data-text="profile"></label>
       <div class="upload">
@@ -86,32 +93,24 @@
     </form>
     <div class="examples"><button type="button" id="example-profile" data-text="insertExample"></button></div>
     <p class="hint" data-text="matchHint"></p>
-  </div>
-
-  <!-- Filled by dashboard.js, the same charts as on the project's web page -->
-  <div id="market-mode" hidden></div>
-
-  <!-- The seconds are outside of the status, or a screen reader would read
-       them out every second. -->
-  <div class="activity">
-    <div class="road" aria-hidden="true"></div>
-    <span id="status" role="status"></span>
-    <span id="elapsed" aria-hidden="true"></span>
-  </div>
-
-  <section id="result" hidden>
-    <h2 id="result-title" tabindex="-1"></h2>
-    <ol id="steps" hidden></ol>
-    <div class="answer-box">
-      <div id="answer" hidden></div>
-      <button type="button" class="quiet" id="copy" data-text="copy"></button>
+    <div class="activity">
+      <div class="road" aria-hidden="true"></div>
+      <span id="status" role="status"></span>
     </div>
-    <p class="hint" id="result-hint"></p>
-    <ul class="ads" id="ads"></ul>
+    <div id="match-result" hidden>
+      <h2 id="matches-title" tabindex="-1" data-text="matches"></h2>
+      <p class="hint" id="match-hint" data-text="scoreHint"></p>
+      <ul class="ads" id="matches"></ul>
+    </div>
   </section>
 
-  <section class="local" aria-labelledby="local-title">
-    <h2 id="local-title" data-text="localTitle"></h2>
+  <!-- Filled by dashboard.js, the same charts as on the project's web page -->
+  <section class="page" id="market-mode" hidden></section>
+
+  <section class="page local" id="local-mode" hidden>
+    <h1 data-text="localTitle"></h1>
+    <p><span data-text="aboutStart"></span>
+      <a href="https://github.com/manan36chauhan/rag-job-market" data-text="aboutLink"></a></p>
     <p data-text="localIntro"></p>
     <ul id="local-features"></ul>
     <details>
@@ -121,53 +120,41 @@
       <pre id="digest"></pre>
     </details>
     <p><a href="https://github.com/manan36chauhan/rag-job-market#getting-started" data-text="localSetup"></a></p>
+    <p class="hint" data-text="footer"></p>
   </section>
 </main>
-
-<footer data-text="footer"></footer>
 
 <script type="module">
 import { ads, answers, exampleDigest, loadModel, market, matchJobs, profiles, recordedOn, searchAds, web } from "./search.js";
 import { CVReadError, readCv } from "./cv-reader.js";
 import { renderDashboard } from "./dashboard.js";
-import { citationsIn, copy, element, fillList, markTab, moveLine, scoreBadge, setUpTheme, showAnswer,
-         sourceItem, tabFromAddress } from "./ui.js";
+import { startApp } from "./chat.js";
+import { element, fillList, scoreBadge, sourceText } from "./ui.js";
 
 const $ = (id) => document.getElementById(id);
 
-// ---------- Languages ----------
+// ---------- Texts ----------
 
 const TEXT = {
   de: {
-    title: "Grab It in Germany",
-    skip: "Zum Inhalt",
-    signLine: "Stellenmarkt Deutschland",
-    theme: (name) => `Farben: ${{ system: "wie im System", light: "hell", dark: "dunkel" }[name]}`,
-    copy: "Antwort kopieren",
-    copied: "Kopiert",
-    introStart: "Fragen an den deutschen Stellenmarkt: Stelle Fragen zu Stellenanzeigen, durchsuche sie oder gleiche sie mit einem Lebenslauf ab. Das ist eine Demo meines Projekts, der Code ist ",
-    introLink: "auf GitHub",
-    introEnd: ".",
-    notice: "Alle Anzeigen und Firmen hier sind erfunden. Das vollständige Projekt durchsucht echte Anzeigen und läuft auf dem eigenen Rechner.",
-    modeAsk: "Antworten ansehen",
-    modeSearch: "Anzeigen suchen",
-    modeWeb: "Websuche",
-    webRecorded: (date) => "Reichen die Anzeigen nicht, darf das Modell im Internet suchen. Ob es das tut, entscheidet es selbst. "
-      + `Das hier sind Beispiele mit erfundenen Webseiten, aufgezeichnet am ${date}. Die Schritte und Antworten stammen vom echten Agenten. `
-      + "Die Suche im echten Internet läuft nur im vollständigen Projekt, weil sie einen geheimen Schlüssel braucht.",
+    notice: "Das ist eine Demo. Alle Anzeigen, Firmen und Webseiten hier sind erfunden. Das vollständige Projekt durchsucht echte Anzeigen.",
+    note: "Eigene Fragen durchsuchen die Anzeigen in deinem Browser, ohne Sprachmodell. Beim ersten Mal lädt dafür ein Suchmodell von Hugging Face (etwa 135 MB).",
+    questionExample: "Frag nach Stellen, Orten oder Kenntnissen",
+    recordedGroup: "Aufgezeichnete Antworten",
+    webGroup: "Mit Websuche",
+    moreQuestions: "Weitere aufgezeichnete Antworten",
+    recorded: (date) => `Aufgezeichnet am ${date}, geschrieben von Gemma 4 12B auf meinem Rechner.`,
+    searchAnswer: "In dieser Demo läuft kein Sprachmodell. Diese fünf Anzeigen sind deiner Frage am ähnlichsten, auch wenn vielleicht keine passt. Im vollständigen Projekt wählt ein Modell die passenden aus und schreibt daraus die Antwort.",
+    webNote: "Quellen mit W sind erfundene Webseiten. Die Schritte und die Antwort stammen vom echten Agenten.",
+    noResponse: "Das hat nicht geklappt. Prüfe deine Internetverbindung und versuche es noch einmal.",
+    modeLocal: "Über das Projekt",
+    localTitle: "Was das ganze Projekt kann",
+    aboutStart: "Grab It in Germany ist mein RAG-System für den deutschen Stellenmarkt.",
+    aboutLink: "Zum Code auf GitHub",
     tools: { search_jobs: "Anzeigen durchsucht", count_jobs: "Anzeigen gezählt", read_job: "Anzeige gelesen", search_web: "Im Web gesucht" },
-    webCited: "Diese Quellen nennt die Antwort. Webseiten mit W sind erfunden:",
-    webNone: "Die Antwort nennt keine einzelne Anzeige oder Webseite.",
-    readPage: "Webseite lesen",
     modeMatch: "Lebenslauf abgleichen",
     modeMarket: "Marktüberblick",
-    recorded: (date) => "Wähle eine Frage. Die Antworten hat Gemma 4 12B auf meinem Rechner geschrieben. "
-      + `Sie sind vom ${date} aufgezeichnet und entstehen nicht live.`,
     locale: "de-DE",
-    moreQuestions: "Weitere Fragen",
-    search: "Suchen",
-    searchExample: "Zum Beispiel: Arbeit mit Tieren in Hamburg",
-    searchHint: "Die Suche vergleicht die Bedeutung und die Wörter. Sie läuft in deinem Browser. Beim ersten Mal lädt sie dafür ein Modell (etwa 135 MB).",
     profile: "Lebenslauf als Text",
     profileExample: "Ausbildung, Berufserfahrung, Kenntnisse und was du suchst",
     city: "Wunschort",
@@ -187,7 +174,6 @@ const TEXT = {
     unreadable: "Diese Datei konnte nicht gelesen werden. Möglich sind PDFs und Fotos bis 10 MB.",
     noText: "In der Datei wurde kein Text gefunden.",
     footer: "Das Modell und die Bibliotheken für Suche, Abgleich und Texterkennung kommen von Hugging Face und jsDelivr. Dein Browser verbindet sich mit diesen Anbietern, sobald du eine Suche, einen Abgleich oder das Hochladen startest.",
-    localTitle: "Nur auf dem eigenen Rechner",
     localIntro: "Diese Seite braucht keinen Server. Einige Teile des Projekts brauchen eine Datenbank, eine Grafikkarte oder ein E-Mail-Konto und laufen deshalb nur, wenn man das Projekt selbst startet:",
     localFeatures: [
       ["Antworten live", "Gemma 4 12B beantwortet jede Frage über Ollama auf der eigenen Grafikkarte. Hier sind die Antworten aufgezeichnet."],
@@ -200,15 +186,9 @@ const TEXT = {
     digestExample: "Beispiel: ein Stellen-Digest",
     digestIntro: (count) => `Erstellt vom Code des Projekts, als wären alle ${count} erfundenen Anzeigen neu. Lebenslauf:`,
     localSetup: "Anleitung zum Starten auf GitHub",
-    readAd: "Anzeige lesen",
-    cited: (count) => `Das Modell hat ${count} Anzeigen geprüft und diese genannt:`,
-    noneCited: (count) => `Das Modell hat ${count} Anzeigen geprüft und keine genannt.`,
     loading: "Das Modell wird geladen.",
     loadingProgress: (megabytes) => `Das Modell wird geladen: ${megabytes} von etwa 135 MB.`,
     comparing: "Die Anzeigen werden verglichen.",
-    failed: "Das hat nicht geklappt. Prüfe deine Internetverbindung und versuche es noch einmal.",
-    searchTitle: "Ähnlichste Anzeigen",
-    searchResultHint: "Es erscheinen immer fünf Treffer, auch wenn keiner passt. Im vollständigen Projekt wählt danach ein Sprachmodell die passenden aus.",
     matches: "Passende Stellen",
     scoreHint: "Punkte von 0 bis 100 aus Textähnlichkeit, gemeinsamen Kenntnissen und Ort. Über deine Chancen auf die Stelle sagen sie nichts aus.",
     shared: "Gemeinsame Kenntnisse",
@@ -216,35 +196,24 @@ const TEXT = {
     locationFits: "Wunschort oder Homeoffice",
   },
   en: {
-    title: "Grab It in Germany",
-    skip: "Skip to content",
-    signLine: "The German job market",
-    theme: (name) => `Colors: ${{ system: "same as system", light: "light", dark: "dark" }[name]}`,
-    copy: "Copy the answer",
-    copied: "Copied",
-    introStart: "Ask the German job market: ask questions about job ads, search them, or match them with a CV. This is a demo of my project; the code is ",
-    introLink: "on GitHub",
-    introEnd: ".",
-    notice: "All ads and companies on this page are made up. Like real ads in Germany, they are in German. The full project searches real ads and runs on your own computer.",
-    modeAsk: "See answers",
-    modeSearch: "Search ads",
-    modeWeb: "Web search",
-    webRecorded: (date) => "If the ads aren't enough, the model may search the web. It decides itself whether to do so. "
-      + `These are examples with made-up web pages, recorded on ${date}. The steps and answers come from the real agent. `
-      + "Searching the real web only works in the full project, because it needs a secret key.",
+    notice: "This is a demo. All ads, companies and web pages here are made up, and the ads are in German. The full project searches real ads.",
+    note: "Your own questions search the ads in your browser, without a language model. The first time, a search model is loaded from Hugging Face (about 135 MB).",
+    questionExample: "Ask about jobs, places or skills",
+    recordedGroup: "Recorded answers",
+    webGroup: "With web search",
+    moreQuestions: "More recorded answers",
+    recorded: (date) => `Recorded on ${date}, written by Gemma 4 12B on my computer.`,
+    searchAnswer: "No language model runs in this demo. These five ads are the most similar to your question, even if none of them fits. In the full project, a model picks the ones that fit and writes the answer from them.",
+    webNote: "Sources marked W are made-up web pages. The steps and the answer come from the real agent.",
+    noResponse: "That didn't work. Check your internet connection and try again.",
+    modeLocal: "About the project",
+    localTitle: "What the full project can do",
+    aboutStart: "Grab It in Germany is my RAG system for the German job market.",
+    aboutLink: "See the code on GitHub",
     tools: { search_jobs: "Searched the ads", count_jobs: "Counted ads", read_job: "Read an ad", search_web: "Searched the web" },
-    webCited: "The answer cites these sources. Web pages marked W are made up:",
-    webNone: "The answer cites no single ad or web page.",
-    readPage: "Read the page",
     modeMatch: "Match a CV",
     modeMarket: "Market overview",
-    recorded: (date) => "Choose a question. The answers were written by Gemma 4 12B on my computer. "
-      + `They were recorded on ${date} and are not generated live.`,
     locale: "en-GB",
-    moreQuestions: "More questions",
-    search: "Search",
-    searchExample: "For example: working with animals in Hamburg",
-    searchHint: "The search compares meanings and words. It runs in your browser and loads a model the first time (about 135 MB).",
     profile: "CV as text",
     profileExample: "Education, work experience, skills and what you are looking for",
     city: "Preferred city",
@@ -264,7 +233,6 @@ const TEXT = {
     unreadable: "This file couldn't be read. PDFs and photos up to 10 MB work.",
     noText: "No text was found in the file.",
     footer: "The model and the libraries for search, matching and text recognition come from Hugging Face and jsDelivr. Your browser connects to them as soon as you start a search, a match or an upload.",
-    localTitle: "Runs locally only",
     localIntro: "This page needs no server. Some parts of the project need a database, a graphics card or an email account, so they only run when you start the project yourself:",
     localFeatures: [
       ["Live answers", "Gemma 4 12B answers each question through Ollama on your own graphics card. Here, the answers are recorded."],
@@ -277,15 +245,9 @@ const TEXT = {
     digestExample: "Example: a daily job digest",
     digestIntro: (count) => `Made by the project's code, as if all ${count} made-up ads were new. The digest is in German, like the ads. CV:`,
     localSetup: "How to run it, on GitHub",
-    readAd: "Read the ad",
-    cited: (count) => `The model checked ${count} ads and cited these:`,
-    noneCited: (count) => `The model checked ${count} ads and cited none.`,
     loading: "Loading the model.",
     loadingProgress: (megabytes) => `Loading the model: ${megabytes} of about 135 MB.`,
     comparing: "Comparing the ads.",
-    failed: "That didn't work. Check your internet connection and try again.",
-    searchTitle: "Best matching ads",
-    searchResultHint: "There are always five results, even if none fits. In the full project, a language model then picks the ones that fit.",
     matches: "Matching jobs",
     scoreHint: "Scores from 0 to 100, based on text similarity, shared skills and location. They say nothing about your chances of getting the job.",
     shared: "Shared skills",
@@ -294,59 +256,88 @@ const TEXT = {
   },
 };
 
-// The saved choice, otherwise the browser's language.
-let language = localStorage.getItem("language")
-  ?? (navigator.language.startsWith("de") ? "de" : "en");
-const t = (key) => TEXT[language][key];
-let showTheme = () => {};
+// ---------- Chat ----------
 
-function setLanguage(chosen) {
-  language = chosen;
-  localStorage.setItem("language", chosen);
-  document.documentElement.lang = chosen;
-  for (const node of document.querySelectorAll("[data-text]")) node.textContent = t(node.dataset.text);
-  for (const node of document.querySelectorAll("[data-placeholder]")) node.placeholder = t(node.dataset.placeholder);
-  for (const node of document.querySelectorAll("[data-label]")) node.setAttribute("aria-label", t(node.dataset.label));
-  for (const button of $("languages").children) {
-    button.setAttribute("aria-pressed", button.dataset.language === chosen);
+const placeOf = (ad) => `${ad.company}, ${ad.location}`;
+const adSource = (ad, index) => ({ name: String(index + 1), title: ad.title, place: placeOf(ad), text: ad.description });
+// A made-up web page. Its address leads nowhere, so it is not a link.
+const pageSource = (page, index) => (
+  { name: `W${index + 1}`, title: page.title, place: new URL(page.url).hostname, text: page.text });
+
+// A step looks like search_web({"query": "..."}). Returns the tool and its input.
+function readStep(step) {
+  const [, tool, input] = step.match(/^(\w+)\((.*)\)$/s);
+  return [tool, Object.values(JSON.parse(input)).filter((value) => typeof value !== "boolean").join(", ")];
+}
+
+// The recorded answer to a question, in either language, or undefined.
+function recordedAnswer(question) {
+  const plain = (text) => text.toLowerCase().replace(/[\s?!.]+$/, "");
+  const find = (list) => list.find((recorded) => plain(recorded.question) === plain(question));
+  for (const language of ["de", "en"]) {
+    const simple = find(answers[language]);
+    const found = simple ?? find(web.answers[language]);
+    if (!found) continue;
+    return {
+      answer: found.answer,
+      recordedOn: simple ? recordedOn : web.recordedOn,
+      steps: (found.steps ?? []).map(readStep),
+      sources: [...found.ads.map((id) => ads.find((ad) => ad.id === id)).map(adSource),
+                ...(found.pages ?? []).map(pageSource)],
+    };
   }
-  showTheme();
-  moveLine($("modes"));  // the tabs have other widths in the other language
-  showQuestions();
-  showWebQuestions();
-  showLocal();
-  if (!$("market-mode").hidden) renderDashboard($("market-mode"), market, language);
-  // Results stay in the language they were made in, so they are removed.
-  clearResult();
 }
 
-// An ad: title, company, place, and its text to unfold.
-function adText(ad, reasons = []) {
-  const text = element("div");
-  text.append(element("div", ad.title, "title"), element("div", `${ad.company}, ${ad.location}`, "place"));
-  for (const reason of reasons.filter(Boolean)) text.append(element("div", reason, "reason"));
-  const details = text.appendChild(element("details"));
-  details.append(element("summary", t("readAd")), element("p", ad.description));
-  return text;
+// Loads the model if needed, and says how far the download is.
+async function prepareModel(progress) {
+  progress(t("loading"));
+  await loadModel((megabytes) => progress(t("loadingProgress")(Math.round(megabytes))));
+  progress(t("comparing"));
 }
 
-function showResult(title, hint, items) {
-  $("result-title").textContent = title;
-  $("result-hint").textContent = hint;
-  fillList($("ads"), items);
-  $("result").hidden = false;
-  $("result-title").focus({ preventScroll: true });
+// A recorded answer if there is one, otherwise a live search in the browser.
+async function answer(question, { progress }) {
+  const recorded = recordedAnswer(question);
+  if (recorded) return recorded;
+  await prepareModel(progress);
+  const results = await searchAds(question);
+  return { answer: t("searchAnswer"), showAll: true, sources: results.map(({ ad }) => ad).map(adSource) };
 }
 
-function clearResult() {
-  $("steps").hidden = true;
-  $("result").hidden = true;
-  $("answer").hidden = true;
-  $("status").textContent = "";
-  $("status").className = "";
+// The questions shown first, by their place in the list. The others are folded.
+// Both languages have the same questions in the same order.
+const FIRST_QUESTIONS = [1, 5, 8, 14];
+
+function suggestions() {
+  const questions = answers[app.language()].map(({ question }) => question);
+  return [
+    { title: t("recordedGroup"), questions: FIRST_QUESTIONS.map((place) => questions[place]) },
+    { title: t("webGroup"), questions: web.answers[app.language()].map(({ question }) => question) },
+    { title: t("moreQuestions"), folded: true,
+      questions: questions.filter((_, place) => !FIRST_QUESTIONS.includes(place)) },
+  ];
 }
 
-// ---------- Runs locally only ----------
+const app = startApp({
+  text: TEXT,
+  answer,
+  suggestions,
+  label: (turn) => turn.recordedOn ? t("recorded")(
+    new Date(turn.recordedOn).toLocaleDateString(t("locale"), { dateStyle: "long", timeZone: "UTC" })) : "",
+  modes: { market: showMarket },
+  onLanguage: () => {
+    if (app.mode() === "market") showMarket();
+    showLocal();
+    clearMatches();  // matches stay in the language they were made in
+  },
+});
+const t = app.t;
+
+function showMarket() {
+  renderDashboard($("market-mode"), market, app.language());
+}
+
+// ---------- About the project ----------
 
 function showLocal() {
   $("local-features").replaceChildren(...t("localFeatures").map(([name, text]) => {
@@ -359,139 +350,60 @@ function showLocal() {
   $("digest").textContent = exampleDigest.text;
 }
 
-// ---------- Recorded answers ----------
+// ---------- Matching a CV ----------
+// The CV is not part of the chats, so it is never stored in the browser.
 
-// The cited ads, in the order of their numbers.
-const citedAds = (cited, ids) => ids
-  .map((id, index) => [String(index + 1), ads.find((ad) => ad.id === id)])
-  .filter(([number]) => cited.has(number))
-  .map(([number, ad]) => sourceItem(number, adText(ad)));
+let busy = false;
 
-let shownAnswer = "";  // for the copy button
-
-function showAnswerWith(answer, items) {
-  shownAnswer = answer;
-  showAnswer($("answer"), answer, new Set(items.map((item) => item.id.replace("source-", ""))));
-  $("answer").hidden = false;
+function showStatus(text, isError = false) {
+  $("status").className = isError ? "error" : "";
+  $("status").textContent = text;
 }
 
-function showRecorded({ question, answer, ads: ids }) {
-  clearResult();
-  const items = citedAds(citationsIn(answer), ids);
-  showAnswerWith(answer, items);
-  showResult(question, t(items.length ? "cited" : "noneCited")(ids.length), items);
+function clearMatches() {
+  $("match-result").hidden = true;
+  if (!busy) showStatus("");
 }
 
-$("copy").addEventListener("click", () => copy($("copy"), shownAnswer, t("copied")));
-
-// The questions shown first, by their place in the list. The others are under
-// "Weitere Fragen". Both languages have the same questions in the same order.
-const FIRST_QUESTIONS = [1, 5, 8, 14, 16];
-
-function showQuestions() {
-  const date = new Date(recordedOn).toLocaleDateString(t("locale"), { dateStyle: "long", timeZone: "UTC" });
-  $("recorded").textContent = t("recorded")(date);
-  $("questions").replaceChildren();
-  $("more-questions").replaceChildren();
-  answers[language].forEach((recorded, index) => {
-    const place = FIRST_QUESTIONS.includes(index) ? "questions" : "more-questions";
-    const button = $(place).appendChild(element("button", recorded.question));
-    button.type = "button";
-    button.addEventListener("click", () => showRecorded(recorded));
-  });
-}
-
-// ---------- Recorded web search ----------
-
-// A made-up web page. Its address leads nowhere, so it is shown as text.
-function pageItem(page, name) {
-  const text = element("div");
-  text.append(element("div", page.title, "title"), element("div", new URL(page.url).hostname, "place"));
-  const details = text.appendChild(element("details"));
-  details.append(element("summary", t("readPage")), element("p", page.text));
-  return sourceItem(name, text);
-}
-
-function showWebAnswer({ question, answer, steps, ads: ids, pages }) {
-  clearResult();
-  // Each step looks like search_web({"query": "..."}).
-  fillList($("steps"), steps.map((step) => {
-    const [, tool, input] = step.match(/^(\w+)\((.*)\)$/s);
-    const values = Object.values(JSON.parse(input)).filter((value) => typeof value !== "boolean");
-    const item = element("li", `${t("tools")[tool] ?? tool}${values.length ? ": " : ""}`);
-    if (values.length) item.append(element("code", values.join(", ")));
-    return item;
-  }));
-  $("steps").hidden = steps.length === 0;
-  const cited = citationsIn(answer);
-  const items = [...citedAds(cited, ids), ...pages.map((page, index) => [page, `W${index + 1}`])
-    .filter(([, name]) => cited.has(name)).map(([page, name]) => pageItem(page, name))];
-  showAnswerWith(answer, items);
-  showResult(question, t(items.length ? "webCited" : "webNone"), items);
-}
-
-function showWebQuestions() {
-  const date = new Date(web.recordedOn).toLocaleDateString(t("locale"), { dateStyle: "long", timeZone: "UTC" });
-  $("web-recorded").textContent = t("webRecorded")(date);
-  $("web-questions").replaceChildren(...web.answers[language].map((recorded) => {
-    const button = element("button", recorded.question);
-    button.type = "button";
-    button.addEventListener("click", () => showWebAnswer(recorded));
-    return button;
-  }));
-}
-
-// ---------- Live search and CV matching ----------
-
-function setBusy(busy) {
-  document.body.classList.toggle("busy", busy);
-  document.querySelectorAll("button:not(#theme)").forEach((button) => { button.disabled = busy; });
-}
-
-// Loads the model if needed, runs the work and shows progress or an error.
+// Runs the work and shows its progress or an error.
 async function run(work) {
-  clearResult();
+  const setBusy = (value) => {
+    busy = value;
+    $("match-mode").classList.toggle("busy", busy);
+    for (const button of $("match-mode").querySelectorAll("button")) button.disabled = busy;
+  };
   setBusy(true);
-  $("status").textContent = t("loading");
+  clearMatches();
   try {
-    await loadModel((megabytes) => {
-      $("status").textContent = t("loadingProgress")(Math.round(megabytes));
-    });
-    $("status").textContent = t("comparing");
     await work();
-    $("status").textContent = "";
   } catch (error) {
     console.error(error);
-    $("status").className = "error";
-    $("status").textContent = t("failed");
+    showStatus(t(error instanceof CVReadError ? error.message : "noResponse"), true);
   } finally {
     setBusy(false);
   }
 }
 
-$("search-form").addEventListener("submit", (event) => {
-  event.preventDefault();
-  run(async () => {
-    const results = await searchAds($("query").value.trim());
-    showResult(t("searchTitle"), t("searchResultHint"),
-      results.map(({ ad }, index) => sourceItem(index + 1, adText(ad))));
-  });
-});
-
 $("match-form").addEventListener("submit", (event) => {
   event.preventDefault();
   run(async () => {
+    await prepareModel(showStatus);
     const matches = await matchJobs($("profile").value.trim(), $("city").value.trim());
-    showResult(t("matches"), t("scoreHint"),
-      matches.map(({ ad, score, shared, missing, locationFits }) => {
-        const item = element("li");
-        item.append(scoreBadge(Math.round(score * 100)), adText(ad, [
-          shared.length && `${t("shared")}: ${shared.join(", ")}`,
-          missing.length && `${t("missing")}: ${missing.join(", ")}`,
-          locationFits && t("locationFits"),
-        ]));
-        return item;
-      }));
+    showStatus("");
+    fillList($("matches"), matches.map(({ ad, score, shared, missing, locationFits }) => {
+      const item = element("li");
+      const reasons = [
+        shared.length && `${t("shared")}: ${shared.join(", ")}`,
+        missing.length && `${t("missing")}: ${missing.join(", ")}`,
+        locationFits && t("locationFits"),
+      ];
+      item.append(scoreBadge(Math.round(score * 100)),
+                  sourceText({ title: ad.title, place: placeOf(ad), text: ad.description, reasons }, t));
+      return item;
+    }));
+    $("match-result").hidden = false;
+    $("matches-title").focus({ preventScroll: true });
+    $("matches-title").scrollIntoView({ block: "center" });
   });
 });
 
@@ -501,23 +413,14 @@ $("upload").addEventListener("click", () => $("cv-file").click());
 $("cv-file").addEventListener("change", async () => {
   const file = $("cv-file").files[0];
   if (!file) return;
-  clearResult();
-  setBusy(true);
-  $("status").textContent = t("readingPdf");
-  try {
+  await run(async () => {
+    showStatus(t("readingPdf"));
     $("profile").value = await readCv(file, (stage, share) => {
-      const percent = Math.round(share * 100);
-      $("status").textContent = t(stage === "download" ? "ocrDownload" : "ocrRunning")(percent);
+      showStatus(t(stage === "download" ? "ocrDownload" : "ocrRunning")(Math.round(share * 100)));
     });
-    $("status").textContent = t("checkText");
-  } catch (error) {
-    console.error(error);
-    $("status").className = "error";
-    $("status").textContent = error instanceof CVReadError ? t(error.message) : t("failed");
-  } finally {
-    setBusy(false);
-    $("cv-file").value = "";  // the same file can be chosen again
-  }
+    showStatus(t("checkText"));
+  });
+  $("cv-file").value = "";  // the same file can be chosen again
 });
 
 $("example-profile").addEventListener("click", () => {
@@ -525,28 +428,7 @@ $("example-profile").addEventListener("click", () => {
   $("city").value = profiles[0].city;
 });
 
-function selectMode(mode) {
-  markTab($("modes"), mode);
-  for (const name of ["ask", "web", "search", "match", "market"]) $(`${name}-mode`).hidden = name !== mode;
-  clearResult();
-  if (mode === "market") renderDashboard($("market-mode"), market, language);
-}
-
-$("modes").addEventListener("click", (event) => {
-  if (event.target.dataset.mode) selectMode(event.target.dataset.mode);
-});
-
-$("languages").addEventListener("click", (event) => {
-  if (event.target.dataset.language) setLanguage(event.target.dataset.language);
-});
-
-// ---------- Start ----------
-
-showTheme = setUpTheme($("theme"), (name) => t("theme")(name));
-setLanguage(language);
-selectMode(tabFromAddress([...$("modes").children].map((button) => button.dataset.mode), "ask"));
-// The line under the tabs has to follow when their size changes.
-new ResizeObserver(() => moveLine($("modes"))).observe($("modes"));
+app.start();
 </script>
 </body>
 </html>

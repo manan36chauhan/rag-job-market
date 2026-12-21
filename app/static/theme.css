@@ -1,8 +1,10 @@
 /* The look of the web page and of the online demo. app/export_demo.py copies
    this file to docs/, so both pages always look the same.
 
-   The idea: German road signs. The name stands on a yellow town sign, job ads
-   carry a blue Autobahn number and web pages a yellow Bundesstrasse number.
+   The layout is the one people know from AI chats: a sidebar with earlier
+   chats, the messages in the middle, the input box at the bottom. The colors
+   are quiet. What stands out are German road signs: the yellow town sign with
+   the name, blue Autobahn numbers for job ads, yellow ones for web pages.
 
    No fonts are loaded from other servers, which keeps visitors' addresses
    private. Bahnschrift (Windows) and DIN Alternate (Apple) are the sign
@@ -11,11 +13,13 @@
 /* ---------- Colors ---------- */
 :root {
   color-scheme: light dark;
-  --page: light-dark(#eef1f4, #12161b);
-  --surface: light-dark(#ffffff, #1b2128);
+  --page: light-dark(#ffffff, #181b1f);
+  --side: light-dark(#f3f5f7, #111417);
+  --surface: light-dark(#ffffff, #20252a);
   --text: light-dark(#14181d, #e8edf2);
   --muted: light-dark(#52606d, #9ba8b5);
-  --line: light-dark(#cfd7df, #343e49);
+  --line: light-dark(#d9dfe5, #363e47);
+  --soft: light-dark(#e9edf1, #2a3037);
   --accent: light-dark(#0a4c9e, #8ab8ff);
   --on-accent: light-dark(#ffffff, #0b1a2e);
   --shield: light-dark(#0a4c9e, #1f62bd);
@@ -33,13 +37,16 @@
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 body {
+  display: grid;
+  grid-template-columns: 17rem minmax(0, 1fr);
+  height: 100dvh;
   margin: 0;
+  overflow: hidden;
   background: var(--page);
   color: var(--text);
   font: 1rem/1.6 "Segoe UI", system-ui, sans-serif;
 }
-main, footer { max-width: 54rem; margin: 0 auto; padding: 0 1.25rem; }
-main { padding-top: 1rem; }
+h1 { margin: 0; font: 600 1.75rem/1.25 var(--display); text-wrap: balance; }
 h2 { margin: 2.25rem 0 .75rem; font: 600 1.25rem/1.3 var(--display); text-wrap: balance; }
 h2:focus { outline: none; }  /* only focused by the script, for screen readers */
 a { color: var(--accent); text-underline-offset: .15em; }
@@ -50,73 +57,164 @@ button:disabled { cursor: default; opacity: .55; }
 summary { width: fit-content; cursor: pointer; color: var(--muted); }
 summary:hover { color: var(--text); }
 .hint { margin: .75rem 0 0; color: var(--muted); font-size: .9rem; }
+.error { color: var(--error); }
+.for-readers { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+svg {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.icon { display: grid; place-items: center; width: 2.5rem; height: 2.5rem; padding: 0; border: 0; background: none; color: var(--muted); }
+.icon:hover { background: var(--soft); color: var(--text); }
 .skip { position: absolute; left: -999rem; }
 .skip:focus { left: 1rem; top: 1rem; z-index: 20; padding: .5rem 1rem; background: var(--surface); }
 
-/* ---------- Top of the page ---------- */
-.topbar { display: flex; justify-content: flex-end; gap: .75rem; margin-bottom: 1.5rem; }
-.languages { display: flex; gap: .25rem; }
-.topbar button {
-  min-height: 2.25rem;
-  padding: .25rem .75rem;
-  border: 1px solid transparent;
-  background: none;
-  color: var(--muted);
-  font-size: .9rem;
-}
-.topbar button:hover:enabled { color: var(--text); }
-.topbar button[aria-pressed="true"], #theme { border-color: var(--line); color: var(--text); background: var(--surface); }
-
-.hero { display: flex; flex-wrap: wrap; gap: 1.25rem 2rem; align-items: center; margin-bottom: 2rem; }
-.hero .intro { flex: 1 1 20rem; margin: 0; color: var(--muted); text-wrap: pretty; }
+/* ---------- Sidebar ---------- */
+#sidebar { display: flex; flex-direction: column; gap: 1rem; min-height: 0; padding: 1rem .75rem .75rem; background: var(--side); }
+.side-closed body { grid-template-columns: minmax(0, 1fr); }
+.side-closed #sidebar { display: none; }
 .sign {
-  flex: none;
-  padding: 1.1rem 1.75rem 1.15rem;
-  border-radius: 12px;
+  align-self: flex-start;
+  margin: 0 .25rem;
+  padding: .5rem .9rem;
+  border-radius: 8px;
   background: var(--sign);
   color: var(--ink);
-  box-shadow: inset 0 0 0 5px var(--sign), inset 0 0 0 8px var(--ink);
-  animation: put-up .5s cubic-bezier(.2, .9, .3, 1.15) backwards;
+  box-shadow: inset 0 0 0 2px var(--sign), inset 0 0 0 4px var(--ink);
+  font: 600 1.1rem/1.3 var(--display);
 }
-.sign h1 { margin: 0; font: 600 2rem/1.1 var(--display); }
-.sign p { margin: .3rem 0 0; font: 1rem/1.2 var(--display); }
-.notice { margin: 0 0 2rem; padding: .8rem 1rem; border: 1px solid var(--line); border-radius: 10px; font-size: .925rem; }
+#modes { display: grid; gap: .125rem; }
+#modes button, .open {
+  display: flex;
+  gap: .7rem;
+  align-items: center;
+  min-height: 2.5rem;
+  padding: .4rem .7rem;
+  border: 0;
+  background: none;
+  color: var(--text);
+  text-align: left;
+}
+#modes button:hover, #modes [aria-current], #history li:hover, #history li:has([aria-current]) { background: var(--soft); }
+#modes svg { color: var(--muted); }
+#history-section { display: flex; flex: 1; flex-direction: column; min-height: 0; }
+.history-head { display: flex; justify-content: space-between; align-items: baseline; padding: 0 .7rem; }
+.history-head h2 { margin: 0 0 .35rem; color: var(--muted); font: 600 .85rem/1.5 "Segoe UI", system-ui, sans-serif; }
+#delete-all { padding: 0; border: 0; background: none; color: var(--muted); font-size: .85rem; }
+#delete-all:hover { color: var(--error); text-decoration: underline; }
+#history { flex: 1; margin: 0; padding: 0; overflow-y: auto; list-style: none; scrollbar-width: thin; }
+#history li { display: flex; align-items: center; border-radius: 8px; }
+#history .open { display: block; flex: 1; min-width: 0; overflow: hidden; font-size: .95rem; text-overflow: ellipsis; white-space: nowrap; }
+#history .open:focus-visible { outline-offset: -3px; }
+#history .icon { flex: none; width: 2.25rem; height: 2.25rem; }
+#history .icon:hover { color: var(--error); }
+#history svg { width: 1.05rem; height: 1.05rem; }
+#history .running .open { color: var(--muted); animation: breathe 1.2s ease-in-out infinite alternate; }
+/* With a mouse, the bin only shows on the chat under the pointer. */
+@media (hover: hover) { #history li:not(:hover, :focus-within) .icon { opacity: 0; } }
+#history-section .hint { margin: .5rem .7rem 0; font-size: .8rem; }
+.settings { display: flex; flex-wrap: wrap; gap: .25rem; justify-content: space-between; margin-top: auto; padding-top: .6rem; border-top: 1px solid var(--line); }
+.languages { display: flex; }
+.settings button { min-height: 2.25rem; padding: .25rem .6rem; border: 0; background: none; color: var(--muted); font-size: .85rem; }
+.settings button:hover { color: var(--text); }
+.settings [aria-pressed="true"] { background: var(--soft); color: var(--text); }
+#shade { display: none; }
 
-/* ---------- Tabs, with a line that slides to the chosen one ---------- */
-.modes {
+/* ---------- Main part ---------- */
+#content { position: relative; min-width: 0; overflow-y: auto; scroll-behavior: smooth; }
+#content:focus { outline: none; }
+.bar { position: sticky; top: 0; z-index: 5; display: flex; gap: .5rem; align-items: center; height: 3.5rem; padding: 0 .75rem; background: var(--page); }
+.bar span { display: none; font: 600 1.05rem/1 var(--display); }
+.page { max-width: 54rem; margin: 0 auto; padding: 1rem 1.25rem 4rem; }
+.page > h1 { margin-bottom: 1.25rem; }
+
+/* ---------- Chat ---------- */
+#ask-mode { display: flex; flex-direction: column; min-height: calc(100dvh - 3.5rem); padding: 0 1.25rem; }
+#ask-mode > * { width: 100%; max-width: 48rem; margin-inline: auto; }
+#thread { flex: 1; padding-bottom: 2rem; }
+.empty #thread { display: none; }
+#welcome { margin-top: auto; padding-bottom: 1.5rem; text-align: center; }
+#welcome p { max-width: 38rem; margin: .6rem auto 0; color: var(--muted); text-wrap: pretty; }
+.turn { padding-top: 1.5rem; scroll-margin-top: 3.5rem; }
+.question {
+  width: fit-content;
+  max-width: 85%;
+  margin: 0 0 1.25rem auto;
+  padding: .65rem 1.1rem;
+  border-radius: 18px 18px 4px 18px;
+  background: var(--soft);
+  font: inherit;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+  text-wrap: pretty;
+}
+.reply { animation: arrive .3s ease-out backwards; }
+.reply > .hint { margin: 0 0 .75rem; }
+.reply > .sources + .hint { margin: .6rem 0 0; }
+.pending, .failed { display: flex; flex-wrap: wrap; gap: .5rem .75rem; align-items: center; color: var(--muted); }
+
+/* The input box stays at the bottom of the window. */
+.dock { position: sticky; bottom: 0; padding-bottom: .75rem; background: var(--page); }
+#ask-mode.empty .dock { position: static; margin-bottom: auto; }
+#composer {
+  display: block;
+  padding: .4rem;
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  background: var(--surface);
+  box-shadow: 0 2px 10px light-dark(rgb(20 24 29 / .07), rgb(0 0 0 / .3));
+  transition: border-color .15s;
+}
+#composer:focus-within { border-color: var(--muted); }
+#question { display: block; width: 100%; max-height: 12rem; padding: .6rem .8rem .3rem; border: 0; background: none; resize: none; }
+#question:focus-visible { outline: none; }  /* the border of the whole box changes instead */
+.tools { display: flex; gap: .5rem; align-items: center; min-height: 2.5rem; }
+.tools > button {
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  margin-left: auto;
+  padding: 0;
+  border-radius: 50%;
+  background: var(--sign);
+  color: var(--ink);
+}
+.tools > button:disabled { background: var(--soft); color: var(--muted); opacity: 1; }
+.tools > #stop { background: var(--text); color: var(--page); }
+#stop svg { fill: currentColor; }
+/* Without the web search button, as in the demo, one line is enough. */
+#composer:not(:has(.web-option)) { display: flex; align-items: flex-end; }
+#composer:not(:has(.web-option)) #question { padding-block: .5rem; }
+.web-option {
   position: relative;
   display: flex;
-  gap: 1.75rem;
-  margin-bottom: 1.5rem;
-  overflow-x: auto;
-  scrollbar-width: none;
-  box-shadow: inset 0 -1px var(--line);
-}
-.modes button {
-  flex: none;
-  min-height: 2.75rem;
-  padding: 0;
-  border: 0;
-  border-radius: 4px;
-  background: none;
+  gap: .45rem;
+  align-items: center;
+  margin-left: .25rem;
+  padding: .3rem .8rem;
+  border: 1px solid var(--line);
+  border-radius: 99px;
   color: var(--muted);
-  font: 1.05rem/1 var(--display);
-  transition: color .15s;
+  font-size: .9rem;
+  cursor: pointer;
 }
-.modes button:hover:enabled, .modes button[aria-pressed="true"] { color: var(--text); }
-.modes button:focus-visible { outline-offset: -3px; }
-.modes::after {
-  content: "";
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  width: 1px;
-  height: 3px;
-  background: var(--accent);
-  transform-origin: left;
-  transform: translateX(var(--tab-x, 0)) scaleX(var(--tab-width, 0));
-  transition: transform .28s cubic-bezier(.3, .8, .3, 1);
-}
+.web-option:hover { border-color: var(--muted); }
+.web-option input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.web-option:has(:checked) { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--accent); }
+.web-option:has(:focus-visible) { outline: 3px solid var(--accent); outline-offset: 2px; }
+.web-option svg { width: 1.05rem; height: 1.05rem; }
+.dock .hint { margin: .5rem .5rem 0; font-size: .8rem; line-height: 1.45; text-align: center; text-wrap: balance; }
+.dock:not(:has(#web:checked)) .web-hint { display: none; }
+#suggestions { margin-top: 1.25rem; }
+.group + .group { margin-top: 1.1rem; }
+.group h2, .group summary { margin: 0 auto .5rem; color: var(--muted); font: .875rem/1.5 "Segoe UI", system-ui, sans-serif; text-align: center; }
+.group .examples { justify-content: center; margin: 0; }
 
 /* ---------- Forms ---------- */
 form { display: flex; gap: .6rem; }
@@ -147,6 +245,9 @@ button:active:enabled { transform: translateY(1px); }
 .upload { display: flex; flex-basis: 100%; flex-wrap: wrap; gap: .25rem .75rem; align-items: center; }
 .upload .hint { margin: 0; }
 form .upload button, .quiet {
+  display: inline-flex;
+  gap: .45rem;
+  align-items: center;
   padding: .45rem 1rem;
   border: 1px solid var(--line);
   background: var(--surface);
@@ -154,9 +255,9 @@ form .upload button, .quiet {
   font: .95rem/1.4 "Segoe UI", system-ui, sans-serif;
 }
 form .upload button:hover:enabled, .quiet:hover:enabled { border-color: var(--accent); filter: none; }
-.web-option { display: flex; gap: .6rem; align-items: flex-start; width: fit-content; margin-top: 1rem; cursor: pointer; }
-.web-option input { flex: none; width: 1.2rem; height: 1.2rem; margin: .2rem 0 0; accent-color: var(--accent); }
-.web-option .hint { display: block; margin: 0; }
+.quiet svg { width: 1rem; height: 1rem; }
+.reply .quiet { margin-left: -.6rem; padding: .3rem .6rem; border-color: transparent; background: none; color: var(--muted); font-size: .875rem; }
+.reply .quiet:hover { background: var(--soft); color: var(--text); }
 .examples { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: 1rem; }
 .examples button {
   min-height: 2.25rem;
@@ -170,34 +271,30 @@ form .upload button:hover:enabled, .quiet:hover:enabled { border-color: var(--ac
   transition: border-color .15s;
 }
 .examples button:hover:enabled { border-color: var(--accent); }
-.more { margin-top: 1rem; }
 
 /* ---------- Progress and errors ---------- */
 .activity { display: flex; flex-wrap: wrap; gap: .5rem .75rem; align-items: center; margin-top: 1.75rem; color: var(--muted); }
 .activity:not(:has(#status:not(:empty))) { margin: 0; }
-#elapsed { font-variant-numeric: tabular-nums; }
-#status.error, #web-unsourced { color: var(--error); }
+#elapsed, .elapsed { font-variant-numeric: tabular-nums; }
 /* A road that moves on while the program works */
-.road { display: none; position: relative; flex-basis: 100%; height: 30px; border-radius: 8px; background: var(--road); overflow: hidden; }
-.busy .road { display: block; }
+.road { display: none; position: relative; flex-basis: 100%; height: 14px; border-radius: 5px; background: var(--road); overflow: hidden; }
+.busy .road, .pending .road { display: block; }
 .road::before {
   content: "";
   position: absolute;
-  inset: 13px -60px 13px 0;
+  inset: 6px -60px 6px 0;
   background: repeating-linear-gradient(90deg, #fff 0 32px, transparent 32px 60px);
   animation: drive .7s linear infinite;
 }
 
 /* ---------- Answers and lists ---------- */
-.answer-box { padding: 1.25rem 1.5rem; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); animation: arrive .3s ease-out backwards; }
-.answer-box:has(#answer[hidden]) { display: none; }
-#answer { max-width: 68ch; overflow-wrap: anywhere; }
-#answer p, #answer ul, #answer ol { margin: 0 0 .85rem; }
-#answer ul, #answer ol { padding-left: 1.35rem; }
-#answer li + li { margin-top: .45rem; }
-#steps { margin: 0 0 1rem; padding-left: 1.5rem; font-size: .95rem; }
-#steps li { animation: arrive .3s ease-out backwards; animation-delay: calc(var(--place, 0) * .12s); }
-#steps code { overflow-wrap: anywhere; color: var(--muted); }
+.answer { max-width: 68ch; overflow-wrap: anywhere; }
+.answer p, .answer ul, .answer ol { margin: 0 0 .85rem; }
+.answer ul, .answer ol { padding-left: 1.35rem; }
+.answer li + li { margin-top: .45rem; }
+.steps { margin: 0 0 1rem; padding-left: 1.5rem; font-size: .95rem; }
+.steps li { animation: arrive .3s ease-out backwards; animation-delay: calc(var(--place, 0) * .12s); }
+.steps code { overflow-wrap: anywhere; color: var(--muted); }
 
 /* The numbers: blue like an Autobahn sign, yellow for web pages */
 .cite, .ads .number {
@@ -226,7 +323,7 @@ form .upload button:hover:enabled, .quiet:hover:enabled { border-color: var(--ac
   animation-delay: calc(min(var(--place, 0), 10) * .04s);
 }
 .ads > li > div { flex: 1; min-width: 0; }
-.ads > li:target { background: var(--surface); outline: 2px solid var(--accent); }
+.ads > li.marked { background: var(--soft); outline: none; }
 .ads .number { flex: none; align-self: flex-start; min-width: 2.2rem; margin-top: .15rem; }
 .ads .title { font-weight: 600; overflow-wrap: anywhere; }
 .ads .place { color: var(--muted); font-size: .95rem; }
@@ -254,14 +351,17 @@ form .upload button:hover:enabled, .quiet:hover:enabled { border-color: var(--ac
 .ads .apply:hover { background: var(--accent); color: var(--on-accent); }
 .ads details { margin-top: .4rem; font-size: .95rem; }
 .ads details p { margin: .4rem 0 0; white-space: pre-line; }
-#other-section { margin-top: 1.5rem; }
-#other-section .ads { margin-top: .75rem; }
 #match-hint, #result-hint { margin: 0 0 1rem; }
-.answer-box + #result-hint { margin-top: 1rem; }
-#web-unsourced { margin: .5rem 0 0; font-size: .95rem; }
+
+/* The sources of an answer: compact, in two columns if there is room */
+.sources { margin-top: 1rem; }
+.sources .ads { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr)); gap: .6rem; margin-top: .6rem; }
+.sources .ads > li { gap: .75rem; padding: .8rem; border: 1px solid var(--line); border-radius: 12px; }
+.sources .title { display: block; font-size: .95rem; line-height: 1.4; }
+.sources .place, .sources .ads details { font-size: .875rem; }
+.sources .apply { padding: .25rem .75rem; font-size: .85rem; }
 
 /* ---------- Only in the demo ---------- */
-.local { margin-top: 4rem; padding-top: .5rem; border-top: 1px solid var(--line); }
 .local ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 21rem), 1fr)); gap: 1.25rem 2.5rem; margin: 1.25rem 0; padding: 0; list-style: none; }
 .local li strong { display: block; font: 600 1.05rem/1.4 var(--display); }
 .local li span { color: var(--muted); font-size: .95rem; }
@@ -277,29 +377,31 @@ form .upload button:hover:enabled, .quiet:hover:enabled { border-color: var(--ac
 }
 .local blockquote { margin: .5rem 0 0; color: var(--muted); font-size: .925rem; }
 
-footer { margin-top: 4rem; padding-bottom: 2.5rem; color: var(--muted); font-size: .9rem; }
-
 /* ---------- Motion ---------- */
-@keyframes put-up { from { opacity: 0; transform: translateY(-14px) rotate(-1.5deg); } }
+@keyframes breathe { to { opacity: .5; } }
+@keyframes slide-in { from { transform: translateX(-100%); } }
 @keyframes arrive { from { opacity: 0; transform: translateY(8px); } }
 @keyframes drive { from { transform: translateX(-60px); } to { transform: none; } }
 
 /* For people who switched animations off in their system */
 @media (prefers-reduced-motion: reduce) {
   *, ::before, ::after { animation: none !important; transition: none !important; }
+  #content { scroll-behavior: auto; }
 }
 
-/* ---------- Phones ---------- */
+/* ---------- Phones and narrow windows ---------- */
+/* The 52rem are also in chat.js. Here the sidebar slides over the page. */
+@media (max-width: 52rem) {
+  body, .side-closed body { grid-template-columns: minmax(0, 1fr); }
+  #sidebar, .side-closed #sidebar { display: none; }
+  .side-open #sidebar { position: fixed; inset: 0 auto 0 0; z-index: 10; display: flex; width: min(19rem, 85vw); animation: slide-in .2s ease-out; }
+  .side-open #shade { position: fixed; inset: 0; z-index: 9; display: block; background: rgb(0 0 0 / .45); }
+  .bar span { display: block; }
+}
 @media (max-width: 34rem) {
-  main, footer { padding: 0 1rem; }
-  main { padding-top: .75rem; }
-  .topbar { margin-bottom: 1rem; }
-  .sign { flex: 1 1 100%; padding: 1rem 1.4rem; }
-  .sign h1 { font-size: 1.75rem; }
-  .hero .intro { flex-basis: 100%; }
-  .modes { margin-inline: -1rem; padding-inline: 1rem; gap: 1.4rem; }
-  form { flex-wrap: wrap; }
-  form > input, form > button { flex: 1 1 100%; }
-  .answer-box { padding: 1rem 1.1rem; }
-  .ads > li { gap: .8rem; padding-inline: 0; }
+  h1 { font-size: 1.45rem; }
+  #ask-mode { padding: 0 .75rem; }
+  .page { padding-inline: 1rem; }
+  .stacked > input, .stacked > button { flex: 1 1 100%; }
+  .page .ads > li { gap: .8rem; padding-inline: 0; }
 }

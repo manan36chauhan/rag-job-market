@@ -141,6 +141,7 @@ def test_market_without_database_says_so(monkeypatch):
 @pytest.mark.parametrize(("name", "kind", "content"), [
     ("dashboard.js", "text/javascript", "export function renderDashboard"),
     ("ui.js", "text/javascript", "export function showAnswer"),
+    ("chat.js", "text/javascript", "export function startApp"),
     ("theme.css", "text/css", "--accent"),
     ("favicon.svg", "image/svg+xml", "<svg"),
 ])

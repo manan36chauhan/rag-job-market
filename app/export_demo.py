@@ -26,7 +26,7 @@ from app.web_search import WebResult
 OUTPUT = Path("docs/demo-data.json")
 # The look, the scripts and the charts, shared by the web page and the demo.
 SHARED = Path("app/static")
-SHARED_FILES = ["dashboard.js", "favicon.svg", "theme.css", "ui.js"]
+SHARED_FILES = ["chat.js", "dashboard.js", "favicon.svg", "theme.css", "ui.js"]
 
 # Made-up web pages and questions for the web search examples. The demo shows no
 # real search results: the key must stay private, and like the ads, the pages

@@ -61,7 +61,8 @@ flowchart LR
 | `app/fields.py` | Trains and tests a classifier that sorts ads into job fields |
 | `app/static/dashboard.js` | Draws the dashboard; shared with the online demo |
 | `app/static/theme.css` | Colors, layout and animations; shared with the online demo |
-| `app/static/ui.js` | Theme button, tabs and answers with their sources; shared with the online demo |
+| `app/static/chat.js` | The chat: sidebar, history, messages and input box; shared with the online demo |
+| `app/static/ui.js` | Icons, theme button and answers with their sources; shared with the online demo |
 | `app/digest.py` | Daily digest: loads new ads, matches them to a CV, writes drafts and emails you a summary |
 | `app/main.py` | Serves the web page and the API with FastAPI |
 | `app/static/index.html` | Web page in plain HTML, CSS and JavaScript |
@@ -85,7 +86,7 @@ docker compose exec ollama ollama pull gemma4:12b
 docker compose run --rm app python -m app.ingest 3
 ```
 
-Then open <http://127.0.0.1:8000> and ask a question. The page and the answers are in German or English; the button at the top switches between them. The API documentation is at <http://127.0.0.1:8000/docs>. The first start takes longer because the embedding model is downloaded.
+Then open <http://127.0.0.1:8000> and ask a question. The page and the answers are in German or English; the buttons at the bottom of the sidebar switch between them. The API documentation is at <http://127.0.0.1:8000/docs>. The first start takes longer because the embedding model is downloaded.
 
 You can also use the command line:
 
@@ -99,11 +100,13 @@ docker compose run --rm app python -m app.db "Stelle als Softwareentwickler"
 
 ### The design
 
-The look comes from German road signs: the name stands on a yellow town sign, job ads carry a blue Autobahn number, and web pages a yellow Bundesstraße number. While the model works, the lane markings of a road move on. `app/static/theme.css` and `app/static/ui.js` are shared with the online demo; after changing them, run `python -m app.export_demo --only-files`.
+The page works like the AI chats people know: a sidebar with earlier chats, the messages in the middle, and the input box at the bottom. Enter sends, Shift+Enter starts a new line. The details come from German road signs: the name stands on a yellow town sign, job ads carry a blue Autobahn number, and web pages a yellow Bundesstraße number. While the model works, the lane markings of a road move on. `app/static/chat.js`, `ui.js` and `theme.css` are shared with the online demo; after changing them, run `python -m app.export_demo --only-files`.
 
-- Light and dark follow the system, or the button at the top.
+- The last 50 chats are stored in the browser (`localStorage`), not on the server, and can be deleted. CVs are never part of them.
+- Each question is answered on its own. The model doesn't know the earlier messages of a chat yet.
+- Light and dark follow the system, or the button in the sidebar.
 - A long answer can be cancelled, a failed request repeated, and an answer copied. Cancelling only stops the waiting: the model still finishes the answer in the background.
-- Each tab has its own address, such as `?tab=market`.
+- Each page has its own address, such as `?tab=market`.
 - The page opens without contacting other servers, so it uses fonts that are already installed. A test checks this.
 - Animations are off for people who switched them off in their system.
 
@@ -224,7 +227,7 @@ With the sample CV, the first run on real ads took 32 seconds, including one dra
 
 ### Job market dashboard
 
-The tab "Marktüberblick" / "Market overview" shows what the stored ads ask for: the most named skills, the cities, the career levels, how many ads mention home office, and how many new ads were published per day. `app/market.py` counts, the API returns the numbers at `/market`, and `app/static/dashboard.js` draws them. The charts are plain HTML tables with bars drawn on top, so every value can be read with a screen reader or the keyboard, and each bar has a tooltip. The online demo shows the same charts for the made-up ads.
+The page "Marktüberblick" / "Market overview" shows what the stored ads ask for: the most named skills, the cities, the career levels, how many ads mention home office, and how many new ads were published per day. `app/market.py` counts, the API returns the numbers at `/market`, and `app/static/dashboard.js` draws them. The charts are plain HTML tables with bars drawn on top, so every value can be read with a screen reader or the keyboard, and each bar has a tooltip. The online demo shows the same charts for the made-up ads.
 
 With 936 real ads from 12 to 18 December 2026: Python was the most named skill (75 ads), then Excel (66), Azure and SQL (56 each). Berlin had the most ads (192), followed by München (72) and Zürich (51), because Arbeitnow also lists German-language ads from Switzerland. 54% of the ads mention home office, and 18% are for students or beginners. With only the first 203 ads, SAP had been first, which shows how much a small sample can mislead.
 
@@ -360,7 +363,7 @@ docker compose run --rm app python -m app.evaluate --agent
 
 The demo is a static page, so it needs no server and costs nothing to host. `docs/search.js` does the search and the CV matching in the browser, with a compressed version of the same embedding model (a download of about 135 MB). A CV therefore never leaves the visitor's computer. The browser runs the hybrid search without the reranker, which would be another large download. Before the reranker was added, the browser version ranked the ads in the same order as the Python version, for all 20 questions in German and in English.
 
-The language model is too large for a browser, so the page shows recorded answers to the 20 evaluation questions, in German and in English. `app/export_demo.py` contains the English questions and records both versions.
+The language model is too large for a browser, so the page shows recorded answers to the 20 evaluation questions, in German and in English. Each one is marked with its recording date. Any other question runs the live search and shows the five most similar ads. `app/export_demo.py` contains the English questions and records both versions.
 
 All 20 recorded answers cite exactly the expected ads, in German and in English. Before the reranker, 2 English answers missed. For "Are there trade jobs with a company car?", the electrician's ad wasn't among the 10 ads found, so the model said it found nothing. The ads are German, so the keyword search can't match English words such as "company car" with "Firmenwagen". The reranker moved that ad from 11th to 7th place.
 
@@ -368,9 +371,9 @@ Cities can be named in either language: a question about "Munich" finds ads in "
 
 A CV can also be uploaded as a PDF or photo in the demo. `docs/cv-reader.js` does the same steps as `app/cv_reader.py`, in the browser: pdf.js reads PDFs with text, and scans and photos are turned grey, enlarged and given more contrast on a canvas, then read with tesseract.js, the same Tesseract engine compiled for browsers (about 10 MB, loaded at the first upload). The file never leaves the computer. In my test, it read a photo with the same two mistakes as the Python version ("FastAPl", "Al Engineer").
 
-The tab "Websuche" / "Web search" shows recorded examples of the agent. A live web search would need a server, because a static page can't keep the Tavily key secret. The web pages are made up, like the ads, so no real search results are published (`app/web_demo.json`, with `example.org` addresses). Only the search service is replaced: the agent really chose the steps and wrote the answers. One question can be answered from the ads alone, to show that the agent doesn't always search the web. A test checks that each answer cites the expected page.
+The start page of the chat also offers recorded examples of the agent. A live web search would need a server, because a static page can't keep the Tavily key secret. The web pages are made up, like the ads, so no real search results are published (`app/web_demo.json`, with `example.org` addresses). Only the search service is replaced: the agent really chose the steps and wrote the answers. One question can be answered from the ads alone, to show that the agent doesn't always search the web. A test checks that each answer cites the expected page.
 
-The section "Runs locally only" lists what needs a server, a graphics card or an email account, with an example of the daily digest. `app/export_demo.py` creates that example with the digest code, from the made-up ads.
+The page "Über das Projekt" / "About the project" lists what needs a server, a graphics card or an email account, with an example of the daily digest. `app/export_demo.py` creates that example with the digest code, from the made-up ads.
 
 ```bash
 # Update the data of the demo, including new answers

@@ -202,6 +202,7 @@ def ask(request: AskRequest) -> AskResponse:
 
 # The files the page loads, shared with the online demo. Only these are served.
 SHARED_FILES = {
+    "chat.js": "text/javascript",
     "dashboard.js": "text/javascript",
     "ui.js": "text/javascript",
     "theme.css": "text/css",

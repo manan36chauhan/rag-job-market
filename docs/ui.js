@@ -1,5 +1,5 @@
 // Parts of the page that the web page and the online demo share: the theme
-// button, the tabs, showing an answer with its sources, and copying it.
+// button, the icons, showing an answer with its sources, and copying it.
 // app/export_demo.py copies this file to docs/.
 
 // All text is added with textContent, never as HTML. The ads and the answer
@@ -34,31 +34,42 @@ export function setUpTheme(button, label) {
   return show;  // call it again after a language change
 }
 
-// ---------- Tabs ----------
+// ---------- Icons ----------
 
-// The tab in the address, such as ?tab=market, so that a tab can be shared.
-export function tabFromAddress(tabs, fallback) {
-  const tab = new URLSearchParams(location.search).get("tab");
-  return tabs.includes(tab) ? tab : fallback;
+// Line drawings on a field of 24 x 24.
+const ICONS = {
+  menu: "M4 5h16v14H4zM9.5 5v14",
+  plus: "M12 5v14M5 12h14",
+  send: "M12 19V5M5.5 11.5 12 5l6.5 6.5",
+  stop: "M7 7h10v10H7z",
+  trash: "M4 7h16M9.5 7V4.5h5V7M6.5 7l1 12.5h9l1-12.5",
+  copy: "M9 9h11v11H9zM15 9V4H4v11h5",
+  globe: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c5 5 5 13 0 18M12 3c-5 5-5 13 0 18",
+  file: "M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6",
+  chart: "M5 20v-7M12 20V4M19 20v-11",
+  computer: "M3 5h18v11H3zM8 20h8M12 16v4",
+};
+
+function icon(name) {
+  const SVG = "http://www.w3.org/2000/svg";
+  const picture = document.createElementNS(SVG, "svg");
+  picture.setAttribute("viewBox", "0 0 24 24");
+  picture.setAttribute("aria-hidden", "true");
+  picture.appendChild(document.createElementNS(SVG, "path")).setAttribute("d", ICONS[name]);
+  return picture;
 }
 
-// Marks the chosen tab, slides the line under it and notes it in the address.
-export function markTab(bar, mode) {
-  for (const button of bar.children) button.setAttribute("aria-pressed", button.dataset.mode === mode);
-  const address = new URL(location.href);
-  address.hash = "";
-  if (mode === bar.children[0].dataset.mode) address.searchParams.delete("tab");
-  else address.searchParams.set("tab", mode);
-  history.replaceState(null, "", address);
-  moveLine(bar);
+// Puts an icon at the start of every element with data-icon="name".
+export function setUpIcons() {
+  for (const node of document.querySelectorAll("[data-icon]")) node.prepend(icon(node.dataset.icon));
 }
 
-export function moveLine(bar) {
-  const chosen = bar.querySelector('[aria-pressed="true"]');
-  bar.style.setProperty("--tab-x", `${chosen.offsetLeft}px`);
-  bar.style.setProperty("--tab-width", chosen.offsetWidth);
-  // On a phone the tabs can be wider than the screen.
-  bar.scrollLeft = chosen.offsetLeft - (bar.clientWidth - chosen.offsetWidth) / 2;
+export function iconButton(name, text, className) {
+  const button = element("button", "", className);
+  button.type = "button";
+  button.append(icon(name));
+  if (text) button.append(element("span", text));
+  return button;
 }
 
 // ---------- Answers ----------
@@ -72,7 +83,8 @@ export const citationsIn = (answer) =>
   new Set([...answer.matchAll(CITATION)].flatMap((match) => names(match[1])));
 
 // Adds one line: **bold** text, and citations as numbered signs. A citation
-// only becomes a link if its source is listed below the answer.
+// only becomes a link if its source is listed below the answer: "listed" holds
+// the id and the title of each listed source by its name.
 function addLine(parent, line, listed) {
   for (const part of line.split(/(\*\*.+?\*\*|\[W?\d+(?:\s*,\s*W?\d+)*\])/)) {
     if (/^\*\*.+\*\*$/.test(part)) {
@@ -84,7 +96,8 @@ function addLine(parent, line, listed) {
           continue;
         }
         const link = parent.appendChild(element("a", name, name.startsWith("W") ? "cite web" : "cite"));
-        link.href = `#source-${name}`;
+        link.href = `#${listed.get(name).id}`;
+        link.title = listed.get(name).title;
       }
     } else {
       parent.append(part);
@@ -114,11 +127,39 @@ export function showAnswer(root, text, listed) {
 }
 
 // One entry of a list of sources: its sign and its content.
-export function sourceItem(name, content) {
+export function sourceItem(name, content, id) {
   const item = element("li");
-  item.id = `source-${name}`;
-  item.append(element("span", name, String(name).startsWith("W") ? "number web" : "number"), content);
+  item.id = id;
+  item.append(element("span", name, name.startsWith("W") ? "number web" : "number"), content);
   return item;
+}
+
+// What is known about an ad or a web page: { title, place, url, text, reasons }.
+// Real ones have a link; the made-up ones of the demo have a text to unfold.
+// t returns the page's texts.
+export function sourceText({ name = "", title, place, url = "", text = "", reasons = [] }, t) {
+  const isPage = name.startsWith("W");
+  const isLink = url.startsWith("https://");
+  const linkTo = (label, className) => {
+    const link = element("a", label, className);
+    link.href = url;
+    link.target = "_blank";
+    link.rel = "noopener";
+    return link;
+  };
+  const node = element("div");
+  node.append(isLink ? linkTo(title, "title") : element("div", title, "title"), element("div", place, "place"));
+  for (const reason of reasons.filter(Boolean)) node.append(element("div", reason, "reason"));
+  if (text) {
+    const details = node.appendChild(element("details"));
+    details.append(element("summary", t(isPage ? "readPage" : "readAd")), element("p", text));
+  }
+  // Nothing is sent: the visitor applies on the job board's page.
+  if (isLink && !isPage) {
+    const apply = node.appendChild(linkTo(t("apply"), "apply"));
+    apply.setAttribute("aria-label", t("applyLabel")(title));
+  }
+  return node;
 }
 
 // The score of a matched job, with a bar under the number.

@@ -12,51 +12,74 @@
 <script>
   const savedTheme = localStorage.getItem("theme");
   if (savedTheme) document.documentElement.dataset.theme = savedTheme;
+  if (localStorage.getItem("sidebar") === "closed") document.documentElement.classList.add("side-closed");
 </script>
 </head>
 <body>
-<a class="skip" href="#modes" data-text="skip"></a>
-<main>
-  <!-- The page's text is in TEXT below. data-text and the other data- attributes
-       name the entry that fills each element. -->
-  <div class="topbar">
+<a class="skip" href="#content" data-text="skip"></a>
+
+<!-- The page's text is in TEXT below and in chat.js. data-text and the other
+     data- attributes name the entry that fills each element. -->
+<aside id="sidebar">
+  <div class="sign" data-text="title"></div>
+  <nav id="modes">
+    <button type="button" data-mode="ask" data-icon="plus"><span data-text="newChat"></span></button>
+    <button type="button" data-mode="match" data-icon="file"><span data-text="modeMatch"></span></button>
+    <button type="button" data-mode="market" data-icon="chart"><span data-text="modeMarket"></span></button>
+  </nav>
+  <section id="history-section" hidden>
+    <div class="history-head">
+      <h2 data-text="history"></h2>
+      <button type="button" id="delete-all" data-text="deleteAll"></button>
+    </div>
+    <ul id="history"></ul>
+    <p class="hint" data-text="historyNote"></p>
+  </section>
+  <div class="settings">
     <div class="languages" id="languages">
       <button type="button" data-language="de" lang="de">Deutsch</button>
       <button type="button" data-language="en" lang="en">English</button>
     </div>
     <button type="button" id="theme"></button>
   </div>
+</aside>
+<div id="shade"></div>
+
+<main id="content" tabindex="-1">
+  <header class="bar">
+    <button type="button" class="icon" id="menu" data-icon="menu" data-label="menu" aria-controls="sidebar"></button>
+    <span data-text="title"></span>
+  </header>
   <noscript>Diese Seite braucht JavaScript. / This page needs JavaScript.</noscript>
-  <div class="hero">
-    <div class="sign">
-      <h1 data-text="title"></h1>
-      <p data-text="signLine"></p>
+  <!-- What the program is doing, for screen readers -->
+  <div class="for-readers" id="announce" role="status"></div>
+
+  <section id="ask-mode">
+    <div id="welcome">
+      <h1 data-text="greeting"></h1>
+      <p data-text="intro"></p>
     </div>
-    <p class="intro" data-text="intro"></p>
-  </div>
+    <div id="thread"></div>
+    <div class="dock">
+      <form id="composer">
+        <textarea id="question" rows="1" maxlength="500" autocomplete="off"
+                  data-label="question" data-placeholder="questionExample"></textarea>
+        <div class="tools">
+          <label class="web-option" data-icon="globe">
+            <input type="checkbox" id="web"><span data-text="webSearch"></span>
+          </label>
+          <button id="send" data-icon="send" data-label="send" disabled></button>
+          <button type="button" id="stop" data-icon="stop" data-label="stop" hidden></button>
+        </div>
+      </form>
+      <p class="hint web-hint" data-text="webHint"></p>
+      <div id="suggestions"></div>
+      <p class="hint"><span data-text="note"></span> <span data-text="adsFrom"></span> <a href="https://www.arbeitnow.com">Arbeitnow</a>.</p>
+    </div>
+  </section>
 
-  <div class="modes" id="modes">
-    <button type="button" data-mode="ask" aria-pressed="true" data-text="modeAsk"></button>
-    <button type="button" data-mode="match" aria-pressed="false" data-text="modeMatch"></button>
-    <button type="button" data-mode="market" aria-pressed="false" data-text="modeMarket"></button>
-  </div>
-
-  <div id="ask-mode">
-  <form id="form">
-    <input id="question" data-label="question" data-placeholder="questionExample"
-           minlength="3" maxlength="500" required autocomplete="off">
-    <button data-text="ask"></button>
-  </form>
-  <!-- Only on the local page: the online demo has no server and no key. -->
-  <label class="web-option">
-    <input type="checkbox" id="web">
-    <span><span data-text="webSearch"></span>
-      <span class="hint" data-text="webHint"></span></span>
-  </label>
-  <div class="examples" id="examples"></div>
-  </div>
-
-  <div id="match-mode" hidden>
+  <section class="page" id="match-mode" hidden>
+    <h1 data-text="modeMatch"></h1>
     <form id="match-form" class="stacked">
       <label for="profile" data-text="profile"></label>
       <div class="upload">
@@ -68,80 +91,50 @@
       <input id="city" data-label="city" data-placeholder="cityOptional" maxlength="100">
       <button data-text="match"></button>
     </form>
-    <p class="hint" data-text="privacy"></p>
-  </div>
-
-  <!-- Filled by dashboard.js with the numbers from /market -->
-  <div id="market-mode" hidden></div>
-
-  <!-- The seconds are outside of the status, or a screen reader would read
-       them out every second. -->
-  <div class="activity">
-    <div class="road" aria-hidden="true"></div>
-    <span id="status" role="status"></span>
-    <span id="elapsed" aria-hidden="true"></span>
-    <button type="button" class="quiet" id="cancel" data-text="cancel" hidden></button>
-    <button type="button" class="quiet" id="retry" data-text="retry" hidden></button>
-  </div>
-
-  <section id="result" hidden>
-    <h2 id="result-title" tabindex="-1" data-text="answer"></h2>
-    <div class="answer-box">
-      <div id="answer"></div>
-      <button type="button" class="quiet" id="copy" data-text="copy"></button>
+    <p class="hint"><span data-text="privacy"></span> <span data-text="adsFrom"></span> <a href="https://www.arbeitnow.com">Arbeitnow</a>.</p>
+    <!-- The seconds are outside of the status, or a screen reader would read
+         them out every second. -->
+    <div class="activity">
+      <div class="road" aria-hidden="true"></div>
+      <span id="status" role="status"></span>
+      <span id="elapsed" aria-hidden="true"></span>
+      <button type="button" class="quiet" id="cancel" data-text="cancel" hidden></button>
     </div>
-    <div id="cited-section">
-      <h2 data-text="cited"></h2>
-      <ul class="ads" id="cited"></ul>
+    <div id="match-result" hidden>
+      <h2 id="matches-title" tabindex="-1" data-text="matches"></h2>
+      <p class="hint" id="match-hint" data-text="scoreHint"></p>
+      <ul class="ads" id="matches"></ul>
     </div>
-    <div id="web-section">
-      <h2 data-text="webCited"></h2>
-      <ul class="ads" id="web-pages"></ul>
-      <p class="hint" data-text="webNote"></p>
-      <p class="error" id="web-unsourced" data-text="webUnsourced" hidden></p>
-    </div>
-    <details id="other-section">
-      <summary></summary>
-      <ul class="ads" id="other"></ul>
-    </details>
   </section>
 
-  <section id="match-result" hidden>
-    <h2 id="matches-title" tabindex="-1" data-text="matches"></h2>
-    <p class="hint" id="match-hint" data-text="scoreHint"></p>
-    <ul class="ads" id="matches"></ul>
+  <section class="page" id="market-mode" hidden>
+    <p id="market-status" role="status"></p>
+    <button type="button" class="quiet" id="market-retry" data-text="retry" hidden></button>
+    <!-- Filled by dashboard.js with the numbers from /market -->
+    <div id="market"></div>
+    <p class="hint"><span data-text="adsFrom"></span> <a href="https://www.arbeitnow.com">Arbeitnow</a>.</p>
   </section>
 </main>
 
-<footer>
-  <span data-text="adsFrom"></span> <a href="https://www.arbeitnow.com">Arbeitnow</a>.
-  <span data-text="mistakes"></span>
-</footer>
-
 <script type="module">
-import { citationsIn, copy, element, fillList, markTab, moveLine, scoreBadge, setUpTheme, showAnswer,
-         sourceItem, tabFromAddress } from "./ui.js";
+import { startApp } from "./chat.js";
+import { element, fillList, scoreBadge, sourceText } from "./ui.js";
 
 const $ = (id) => document.getElementById(id);
 
-// ---------- Languages ----------
+// ---------- Texts ----------
 
 const TEXT = {
   de: {
-    title: "Grab It in Germany",
-    skip: "Zum Inhalt",
-    signLine: "Stellenmarkt Deutschland",
-    theme: (name) => `Farben: ${{ system: "wie im System", light: "hell", dark: "dunkel" }[name]}`,
-    copy: "Antwort kopieren",
-    copied: "Kopiert",
-    intro: "Fragen an den deutschen Stellenmarkt: Stelle eine Frage zu den gespeicherten Stellenanzeigen, oder finde Stellen, die zu deinem Lebenslauf passen.",
-    modeAsk: "Frage stellen",
+    intro: "Die Antworten stammen aus gespeicherten Stellenanzeigen und nennen ihre Quellen.",
     modeMatch: "Lebenslauf abgleichen",
     modeMarket: "Marktüberblick",
     marketProgress: "Die Anzeigen werden gezählt.",
-    question: "Deine Frage",
-    questionExample: "Zum Beispiel: Welche Stellen gibt es im Marketing?",
-    ask: "Fragen",
+    questionExample: "Frag nach Stellen, Orten oder Kenntnissen",
+    note: "Jede Frage wird einzeln beantwortet. Ein Sprachmodell schreibt die Antworten, und sie können Fehler enthalten.",
+    adsFrom: "Stellenanzeigen von",
+    askProgress: "Die Anzeigen werden geprüft, meist 10 bis 40 Sekunden",
+    webProgress: "Die Anzeigen und wenn nötig das Internet werden geprüft, meist 20 bis 90 Sekunden",
     examples: ["Gibt es Jobs mit Homeoffice in Berlin?", "Gibt es Ausbildungsplätze?",
                "Welche Stellen gibt es im Marketing?"],
     profile: "Lebenslauf als Text",
@@ -155,50 +148,32 @@ const TEXT = {
     reading: "Der Text wird gelesen. Bei Fotos und Scans dauert das einige Sekunden.",
     checkText: "Prüfe den erkannten Text und korrigiere Fehler, bevor du abgleichst.",
     unreadable: "Diese Datei konnte nicht gelesen werden. Möglich sind PDFs und Fotos bis 10 MB.",
-    answer: "Antwort",
-    cited: "Genannte Anzeigen",
-    other: (count) => `Weitere geprüfte Anzeigen (${count})`,
     matches: "Passende Stellen",
     scoreHint: "Punkte von 0 bis 100 aus Textähnlichkeit, gemeinsamen Kenntnissen und Ort. Über deine Chancen auf die Stelle sagen sie nichts aus.",
     shared: "Gemeinsame Kenntnisse",
     missing: "Nicht im Lebenslauf gefunden",
     locationFits: "Wunschort oder Homeoffice",
-    apply: "Zur Anzeige und bewerben ↗",
-    applyLabel: (title) => `${title}: Anzeige öffnen und bewerben (neuer Tab)`,
     noAds: "Es sind noch keine Stellenanzeigen gespeichert.",
-    askProgress: "Die Anzeigen werden geprüft. Das dauert meist 10 bis 40 Sekunden",
     askInvalid: "Die Frage muss zwischen 3 und 500 Zeichen lang sein.",
-    webSearch: "Auch im Internet suchen",
-    webHint: "Wenn die gespeicherten Anzeigen die Frage nicht beantworten, etwa bei Gehältern. Mit Tavily, dauert länger.",
-    webProgress: "Die Anzeigen werden geprüft, wenn nötig auch das Internet. Das dauert meist 20 bis 90 Sekunden",
-    webCited: "Genannte Webseiten",
+    webSearch: "Websuche",
+    webHint: "Websuche an: Reichen die Anzeigen nicht, etwa bei Gehältern, sucht das Modell mit Tavily im Internet.",
     webNote: "Diese Angaben stammen aus dem Internet und wurden nicht geprüft.",
     noWebKey: "Die Websuche ist nicht eingerichtet: Trage TAVILY_API_KEY in .env ein und starte die App neu.",
-    webUnsourced: "Achtung: Die Antwort nennt Webseiten, die das Modell gar nicht abgerufen hat. Diese Angaben sind nicht belegt.",
     matchProgress: "Der Lebenslauf wird mit den Anzeigen verglichen",
     matchInvalid: "Der Lebenslauf muss zwischen 30 und 20.000 Zeichen lang sein.",
     cancel: "Abbrechen",
-    cancelled: "Abgebrochen.",
-    retry: "Noch einmal versuchen",
     noResponse: "Es kam keine Antwort. Prüfe, ob alle Docker-Dienste laufen, und versuche es noch einmal.",
-    adsFrom: "Stellenanzeigen von",
-    mistakes: "Die Antworten schreibt ein Sprachmodell und können Fehler enthalten. Prüfe wichtige Angaben in der Anzeige.",
   },
   en: {
-    title: "Grab It in Germany",
-    skip: "Skip to content",
-    signLine: "The German job market",
-    theme: (name) => `Colors: ${{ system: "same as system", light: "light", dark: "dark" }[name]}`,
-    copy: "Copy the answer",
-    copied: "Copied",
-    intro: "Ask the German job market: ask a question about the stored job ads, or find jobs that fit your CV. Most ads are in German, the answers are in English.",
-    modeAsk: "Ask a question",
+    intro: "The answers come from stored German job ads and name their sources.",
     modeMatch: "Match a CV",
     modeMarket: "Market overview",
     marketProgress: "Counting the ads.",
-    question: "Your question",
-    questionExample: "For example: Which jobs are there in marketing?",
-    ask: "Ask",
+    questionExample: "Ask about jobs, places or skills",
+    note: "Each question is answered on its own. A language model writes the answers, and they can contain mistakes.",
+    adsFrom: "Job ads from",
+    askProgress: "Checking the ads, usually 10 to 40 seconds",
+    webProgress: "Checking the ads, and the web if needed, usually 20 to 90 seconds",
     examples: ["Are there jobs with home office in Berlin?", "Are there apprenticeships?",
                "Which jobs are there in marketing?"],
     profile: "CV as text",
@@ -212,172 +187,110 @@ const TEXT = {
     reading: "Reading the text. Photos and scans take a few seconds.",
     checkText: "Check the text found and fix any mistakes before matching.",
     unreadable: "This file couldn't be read. PDFs and photos up to 10 MB work.",
-    answer: "Answer",
-    cited: "Ads cited",
-    other: (count) => `Other ads checked (${count})`,
     matches: "Matching jobs",
     scoreHint: "Scores from 0 to 100, based on text similarity, shared skills and location. They say nothing about your chances of getting the job.",
     shared: "Shared skills",
     missing: "Not found in the CV",
     locationFits: "Preferred city or remote",
-    apply: "View the ad and apply ↗",
-    applyLabel: (title) => `${title}: open the ad and apply (new tab)`,
     noAds: "No job ads are stored yet.",
-    askProgress: "Checking the ads. This usually takes 10 to 40 seconds",
     askInvalid: "The question must be 3 to 500 characters long.",
-    webSearch: "Also search the web",
-    webHint: "When the stored ads don't answer the question, for example about salaries. Uses Tavily, takes longer.",
-    webProgress: "Checking the ads, and the web if needed. This usually takes 20 to 90 seconds",
-    webCited: "Web pages cited",
+    webSearch: "Web search",
+    webHint: "Web search on: if the ads aren't enough, for example about salaries, the model searches the web with Tavily.",
     webNote: "This information comes from the internet and wasn't checked.",
     noWebKey: "Web search isn't set up: add TAVILY_API_KEY to .env and restart the app.",
-    webUnsourced: "Warning: the answer cites web pages that the model never fetched. Those statements have no source.",
     matchProgress: "Comparing the CV with the ads",
     matchInvalid: "The CV must be 30 to 20,000 characters long.",
     cancel: "Cancel",
-    cancelled: "Cancelled.",
-    retry: "Try again",
     noResponse: "No response. Check that all Docker services are running and try again.",
-    adsFrom: "Job ads from",
-    mistakes: "The answers are written by a language model and can contain mistakes. Check important details in the ad.",
   },
 };
+
+// ---------- Chat ----------
+
+// Asks the API. An error's message is the key of the text that explains it.
+async function answer(question, { options, language, signal, progress }) {
+  progress(t(options.web ? "webProgress" : "askProgress"));
+  const response = await fetch("/ask", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ question, language, web: options.web }),
+    signal,
+  });
+  if (!response.ok) throw new Error({ 422: "askInvalid", 409: "noWebKey" }[response.status] ?? "noResponse");
+  const { answer: text, sources, web_pages: pages } = await response.json();
+  return {
+    answer: text,
+    sources: [
+      ...sources.map((ad) => ({ name: String(ad.number), title: ad.title, place: `${ad.company}, ${ad.location}`, url: ad.url })),
+      ...pages.filter((page) => page.url.startsWith("https://")).map((page) => (
+        { name: `W${page.number}`, title: page.title, place: new URL(page.url).hostname, url: page.url })),
+    ],
+  };
+}
+
+const app = startApp({
+  text: TEXT,
+  answer,
+  suggestions: () => [{ questions: t("examples") }],
+  options: () => ({ web: $("web").checked }),
+  modes: { market: showMarket },
+  onLanguage: () => {
+    if (marketStats && app.mode() === "market") drawMarket();
+    clearMatches();  // matches stay in the language they were made in
+  },
+});
+const t = app.t;
 
 // ---------- Market overview ----------
 
 let marketStats = null;  // the numbers last loaded, drawn again after a language change
 
 async function drawMarket() {
-  // The chart code is shared with the online demo, so it is a separate file.
-  const { renderDashboard } = await import("/dashboard.js");
-  renderDashboard($("market-mode"), marketStats, language);
+  // The chart code is only loaded when it is needed.
+  const { renderDashboard } = await import("./dashboard.js");
+  renderDashboard($("market"), marketStats, app.language());
 }
 
-// Loaded each time the tab opens, so that newly loaded ads are counted.
+function showMarketStatus(text, isError = false) {
+  $("market-status").textContent = text;
+  $("market-status").hidden = text === "";
+  $("market-status").className = isError ? "error" : "";
+  $("market-retry").hidden = !isError;
+}
+
+// Loaded each time the page opens, so that newly loaded ads are counted.
 async function showMarket() {
-  $("retry").hidden = true;
-  showStatus(t("marketProgress"));
+  showMarketStatus(t("marketProgress"));
   try {
     const response = await fetch("/market");
     if (!response.ok) throw new Error(response.status);
     marketStats = await response.json();
     await drawMarket();
-    showStatus("");
+    showMarketStatus("");
   } catch (error) {
     console.error(error);
-    showStatus(t("noResponse"), true);
-    tryAgain = showMarket;
-    $("retry").hidden = false;
+    showMarketStatus(t("noResponse"), true);
   }
 }
+$("market-retry").addEventListener("click", showMarket);
 
-// The saved choice, otherwise the browser's language.
-let language = localStorage.getItem("language")
-  ?? (navigator.language.startsWith("de") ? "de" : "en");
-const t = (key) => TEXT[language][key];
-let showTheme = () => {};
+// ---------- Matching a CV ----------
+// The CV is not part of the chats, so it is never stored in the browser.
 
-function setLanguage(chosen) {
-  language = chosen;
-  localStorage.setItem("language", chosen);
-  document.documentElement.lang = chosen;
-  document.title = t("title");
-  for (const node of document.querySelectorAll("[data-text]")) node.textContent = t(node.dataset.text);
-  for (const node of document.querySelectorAll("[data-placeholder]")) node.placeholder = t(node.dataset.placeholder);
-  for (const node of document.querySelectorAll("[data-label]")) node.setAttribute("aria-label", t(node.dataset.label));
-  for (const button of $("languages").children) {
-    button.setAttribute("aria-pressed", button.dataset.language === chosen);
-  }
-  $("examples").replaceChildren(...t("examples").map((question) => {
-    const button = element("button", question);
-    button.type = "button";
-    return button;
-  }));
-  showTheme();
-  moveLine($("modes"));  // the tabs have other widths in the other language
-  if (marketStats && !$("market-mode").hidden) drawMarket();
-  // Results stay in the language they were made in, so they are removed.
-  clearResults();
-}
-
-// ---------- Showing results ----------
-// The title of an ad, linked to the original if there is one.
-function adTitle(ad) {
-  const isLink = ad.url.startsWith("https://");
-  const title = element(isLink ? "a" : "span", ad.title, "title");
-  if (isLink) {
-    title.href = ad.url;
-    title.target = "_blank";
-    title.rel = "noopener";
-  }
-  return title;
-}
-
-// A clear link to the ad, where the "apply" button of the job board is.
-// Nothing is sent: the visitor applies on the job board's page.
-function applyLink(ad) {
-  if (!ad.url.startsWith("https://")) return "";
-  const link = element("a", t("apply"), "apply");
-  link.href = ad.url;
-  link.target = "_blank";
-  link.rel = "noopener";
-  link.setAttribute("aria-label", t("applyLabel")(ad.title));
-  return link;
-}
-
-function adItem(ad) {
-  const text = element("div");
-  text.append(adTitle(ad), element("div", `${ad.company}, ${ad.location}`, "place"), applyLink(ad));
-  return sourceItem(ad.number, text);
-}
-
-// A web page found by the web search: its title as a link, and the site.
-function webItem(page) {
-  const text = element("div");
-  text.append(adTitle(page), element("div", new URL(page.url).hostname, "place"));
-  return sourceItem(`W${page.number}`, text);
-}
-
-let shownAnswer = "";  // for the copy button
-
-function showResult({ answer, sources, web_pages: pages = [] }) {
-  const cited = citationsIn(answer);
-  const isCited = (ad) => cited.has(String(ad.number));
-  const other = sources.filter((ad) => !isCited(ad));
-  // Only the web pages that the answer names, as in the command line version.
-  const namedPages = pages.filter((page) => cited.has(`W${page.number}`) && page.url.startsWith("https://"));
-  const listed = new Set([...sources.filter(isCited).map((ad) => String(ad.number)),
-                          ...namedPages.map((page) => `W${page.number}`)]);
-  // The model can write [W1] without having searched. Then say so clearly.
-  const unsourced = [...cited].some((name) => name.startsWith("W") && !listed.has(name));
-
-  shownAnswer = answer;
-  showAnswer($("answer"), answer, listed);
-  fillList($("cited"), sources.filter(isCited).map(adItem));
-  fillList($("other"), other.map(adItem));
-  fillList($("web-pages"), namedPages.map(webItem));
-  $("web-unsourced").hidden = !unsourced;
-  $("web-section").hidden = namedPages.length === 0 && !unsourced;
-  $("cited-section").hidden = $("cited").children.length === 0;
-  $("other-section").hidden = other.length === 0;
-  $("other-section").open = false;
-  $("other-section").querySelector("summary").textContent = t("other")(other.length);
-  $("result").hidden = false;
-  $("result-title").focus({ preventScroll: true });
-}
+let running = null;  // stops the matching that is running
 
 function matchItem(match) {
   const item = element("li");
-  const text = element("div");
-  text.append(adTitle(match), element("div", `${match.company}, ${match.location}`, "place"));
-  const reasons = [
-    match.shared_skills.length && `${t("shared")}: ${match.shared_skills.join(", ")}`,
-    match.missing_skills.length && `${t("missing")}: ${match.missing_skills.join(", ")}`,
-    match.location_fits && t("locationFits"),
-  ];
-  for (const reason of reasons.filter(Boolean)) text.append(element("div", reason, "reason"));
-  text.append(applyLink(match));
-  item.append(scoreBadge(Math.round(match.score * 100)), text);
+  item.append(scoreBadge(Math.round(match.score * 100)), sourceText({
+    title: match.title,
+    place: `${match.company}, ${match.location}`,
+    url: match.url,
+    reasons: [
+      match.shared_skills.length && `${t("shared")}: ${match.shared_skills.join(", ")}`,
+      match.missing_skills.length && `${t("missing")}: ${match.missing_skills.join(", ")}`,
+      match.location_fits && t("locationFits"),
+    ],
+  }, t));
   return item;
 }
 
@@ -387,11 +300,7 @@ function showMatches(matches) {
   if (!matches.length) $("matches").append(element("li", t("noAds")));
   $("match-result").hidden = false;
   $("matches-title").focus({ preventScroll: true });
-}
-
-function setBusy(busy) {
-  document.body.classList.toggle("busy", busy);
-  document.querySelectorAll("button:not(#cancel, #theme), #web").forEach((control) => { control.disabled = busy; });
+  $("matches-title").scrollIntoView({ block: "center" });
 }
 
 function showStatus(text, isError = false) {
@@ -399,87 +308,56 @@ function showStatus(text, isError = false) {
   $("status").textContent = text;
 }
 
-function clearResults() {
-  $("result").hidden = true;
+function clearMatches() {
   $("match-result").hidden = true;
-  $("retry").hidden = true;
-  $("elapsed").textContent = "";
-  showStatus("");
+  if (!running) showStatus("");
 }
 
-let running = null;    // stops the request that is running
-let tryAgain = null;   // repeats the request that failed
-
-// Sends data to the API and shows the result, the progress or an error.
-async function send(path, data, { progress, invalid, show }) {
+// Sends data to the API and shows the progress or an error.
+async function send(path, options, progress, invalid, show) {
   const started = Date.now();
   const timer = setInterval(() => {
     $("elapsed").textContent = `${Math.round((Date.now() - started) / 1000)} s`;
   }, 1000);
+  const setBusy = (busy) => {
+    $("match-mode").classList.toggle("busy", busy);
+    for (const button of $("match-form").querySelectorAll("button")) button.disabled = busy;
+    $("cancel").hidden = !busy;
+  };
   running = new AbortController();
-  tryAgain = () => send(path, data, { progress, invalid, show });
   setBusy(true);
-  clearResults();
-  showStatus(`${progress}.`);
-  $("cancel").hidden = false;
+  clearMatches();
+  showStatus(progress);
   try {
-    const response = await fetch(path, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(data),
-      signal: running.signal,
-    });
+    const response = await fetch(path, { method: "POST", signal: running.signal, ...options });
     if (!response.ok) throw new Error(response.status);
-    show(await response.json());
+    const result = await response.json();
     showStatus("");
+    show(result);
   } catch (error) {
-    if (error.name === "AbortError") {
-      showStatus(t("cancelled"));
-    } else if (error.message === "422") {
-      showStatus(invalid, true);
-    } else if (error.message === "409") {  // web search without a key
-      showStatus(t("noWebKey"), true);
-    } else {
+    if (error.name === "AbortError") showStatus(t("cancelled"));
+    else if (error.message === "422") showStatus(invalid, true);
+    else {
       console.error(error);
       showStatus(t("noResponse"), true);
-      $("retry").hidden = false;
     }
   } finally {
     clearInterval(timer);
+    running = null;
     $("elapsed").textContent = "";
-    $("cancel").hidden = true;
     setBusy(false);
   }
 }
 
 $("cancel").addEventListener("click", () => running?.abort());
-$("retry").addEventListener("click", () => tryAgain?.());
-$("copy").addEventListener("click", () => copy($("copy"), shownAnswer, t("copied")));
-
-const ask = (question) => send("/ask", { question, language, web: $("web").checked }, {
-  progress: t($("web").checked ? "webProgress" : "askProgress"),
-  invalid: t("askInvalid"),
-  show: showResult,
-});
-
-function selectMode(mode) {
-  markTab($("modes"), mode);
-  for (const name of ["ask", "match", "market"]) $(`${name}-mode`).hidden = name !== mode;
-  clearResults();
-  if (mode === "market") showMarket();
-}
-
-$("modes").addEventListener("click", (event) => {
-  if (event.target.dataset.mode) selectMode(event.target.dataset.mode);
-});
 $("match-form").addEventListener("submit", (event) => {
   event.preventDefault();
-  send("/match", { profile: $("profile").value.trim(), city: $("city").value.trim() }, {
-    progress: t("matchProgress"),
-    invalid: t("matchInvalid"),
-    show: showMatches,
-  });
+  send("/match", {
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ profile: $("profile").value.trim(), city: $("city").value.trim() }),
+  }, t("matchProgress"), t("matchInvalid"), showMatches);
 });
+
 // A CV as PDF or photo: the server reads the text, and it goes into the text
 // box, so that mistakes of the text recognition can be fixed before matching.
 $("upload").addEventListener("click", () => $("cv-file").click());
@@ -488,41 +366,14 @@ $("cv-file").addEventListener("change", async () => {
   if (!file) return;
   const body = new FormData();
   body.append("file", file);
-  setBusy(true);
-  clearResults();
-  showStatus(t("reading"));
-  try {
-    const response = await fetch("/cv-text", { method: "POST", body });
-    if (!response.ok) throw new Error(response.status);
-    $("profile").value = (await response.json()).text;
+  $("cv-file").value = "";  // the same file can be chosen again
+  await send("/cv-text", { body }, t("reading"), t("unreadable"), ({ text }) => {
+    $("profile").value = text;
     showStatus(t("checkText"));
-  } catch (error) {
-    showStatus(t(error.message === "422" ? "unreadable" : "noResponse"), true);
-  } finally {
-    setBusy(false);
-    $("cv-file").value = "";  // the same file can be chosen again
-  }
-});
-$("form").addEventListener("submit", (event) => {
-  event.preventDefault();
-  ask($("question").value.trim());
-});
-$("examples").addEventListener("click", (event) => {
-  if (event.target.tagName !== "BUTTON") return;
-  $("question").value = event.target.textContent;
-  ask(event.target.textContent);
-});
-$("languages").addEventListener("click", (event) => {
-  if (event.target.dataset.language) setLanguage(event.target.dataset.language);
+  });
 });
 
-// ---------- Start ----------
-
-showTheme = setUpTheme($("theme"), (name) => t("theme")(name));
-setLanguage(language);
-selectMode(tabFromAddress([...$("modes").children].map((button) => button.dataset.mode), "ask"));
-// The line under the tabs has to follow when their size changes.
-new ResizeObserver(() => moveLine($("modes"))).observe($("modes"));
+app.start();
 </script>
 </body>
 </html>
