@@ -8,9 +8,9 @@ Ask questions about German job ads in plain language and get an answer with link
 
 I built this project to learn how a retrieval-augmented generation (RAG) system works, without using a RAG framework.
 
-![Web page with a question about home office jobs in Berlin, the answer and the three ads it cites](docs/screenshot.png)
+![Chat with a question about home office jobs in Berlin, the answer, the three ads it cites, and earlier chats in the sidebar](docs/screenshot.png)
 
-*The screenshot uses the made-up ads from the evaluation.*
+*The screenshots show the online demo with its made-up ads.*
 
 **Example with real ads**
 

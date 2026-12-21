@@ -308,7 +308,8 @@ form .upload button:hover:enabled, .quiet:hover:enabled { border-color: var(--ac
   text-align: center;
   text-decoration: none;
 }
-.cite { margin: 0 .1em; font-size: .8em; }
+/* inline, so that a full stop after the number stays on the same line */
+.cite { display: inline; margin: 0 .1em; padding: .2em .55em; font-size: .8em; }
 .cite:hover { filter: brightness(1.2); }
 .cite.web, .ads .number.web { background: var(--sign); color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--ink); }
 
