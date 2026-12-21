@@ -134,8 +134,15 @@ const TEXT = {
     searched: (question) => `Gesucht nach: ${question}`,
     note: "Ein Sprachmodell schreibt die Antworten, und sie können Fehler enthalten.",
     adsFrom: "Stellenanzeigen von",
-    askProgress: "Einen Moment. Mit Suche in den Anzeigen dauert es meist 10 bis 40 Sekunden",
-    webProgress: "Einen Moment. Mit Suche in den Anzeigen und im Internet dauert es meist 20 bis 90 Sekunden",
+    thinking: "Einen Moment",
+    steps: {
+      search: (question) => `Durchsucht die Anzeigen: ${question}`,
+      compare: (count) => `Das Modell vergleicht ${count} Anzeigen, meist 10 bis 40 Sekunden`,
+      search_jobs: (words) => `Durchsucht die Anzeigen: ${words}`,
+      count_jobs: (words) => `Zählt Anzeigen: ${words}`,
+      read_job: (number) => `Liest Anzeige ${number}`,
+      search_web: (words) => `Sucht im Web: ${words}`,
+    },
     examples: ["Gibt es Jobs mit Homeoffice in Berlin?", "Gibt es Ausbildungsplätze?",
                "Welche Stellen gibt es im Marketing?"],
     profile: "Lebenslauf als Text",
@@ -174,8 +181,15 @@ const TEXT = {
     searched: (question) => `Searched for: ${question}`,
     note: "A language model writes the answers, and they can contain mistakes.",
     adsFrom: "Job ads from",
-    askProgress: "One moment. Searching the ads usually takes 10 to 40 seconds",
-    webProgress: "One moment. Searching the ads and the web usually takes 20 to 90 seconds",
+    thinking: "One moment",
+    steps: {
+      search: (question) => `Searching the ads: ${question}`,
+      compare: (count) => `The model is comparing ${count} ads, usually 10 to 40 seconds`,
+      search_jobs: (words) => `Searching the ads: ${words}`,
+      count_jobs: (words) => `Counting ads: ${words}`,
+      read_job: (number) => `Reading ad ${number}`,
+      search_web: (words) => `Searching the web: ${words}`,
+    },
     examples: ["Are there jobs with home office in Berlin?", "Are there apprenticeships?",
                "Which jobs are there in marketing?"],
     profile: "CV as text",
@@ -209,17 +223,48 @@ const TEXT = {
 
 // ---------- Chat ----------
 
-// Asks the API. An error's message is the key of the text that explains it.
-async function answer(question, { history, options, language, signal, progress }) {
-  progress(t(options.web ? "webProgress" : "askProgress"));
-  const response = await fetch("/ask", {
+// The events of /ask/stream: one JSON object per line. A line can arrive in
+// several parts, so the last, unfinished one waits for the rest.
+async function* events(response) {
+  const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+  let rest = "";
+  while (true) {
+    const { value, done } = await reader.read();
+    if (done) return;
+    const lines = (rest + value).split("\n");
+    rest = lines.pop();
+    for (const line of lines) if (line) yield JSON.parse(line);
+  }
+}
+
+// Asks the API and shows the answer while it is written. An error's message is
+// the key of the text that explains it.
+async function answer(question, { history, options, language, signal, progress, think, show }) {
+  progress(t("thinking"));
+  const response = await fetch("/ask/stream", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ question, history, language, web: options.web }),
     signal,
   });
   if (!response.ok) throw new Error({ 422: "askInvalid", 409: "noWebKey" }[response.status] ?? "noResponse");
-  const { answer: text, sources, web_pages: pages, searched } = await response.json();
+  let written = "";
+  let result = null;
+  for await (const event of events(response)) {
+    if (event.type === "text") {
+      written += event.text;
+      show(written);
+    } else if (event.type === "thinking") {
+      think(event.text);
+    } else if (event.type === "status") {
+      written = "";  // the model used a tool, so its answer only comes now
+      progress(t("steps")[event.step]?.(event.detail) ?? t("thinking"));
+    } else if (event.type === "done") {
+      result = event;
+    }
+  }
+  if (!result) throw new Error("noResponse");  // an error, or the connection broke off
+  const { answer: text, sources, web_pages: pages, searched } = result;
   return {
     // Shown if the model completed a follow-up question before the search
     searched: searched === question ? "" : searched,

@@ -153,10 +153,41 @@ svg {
   white-space: pre-line;
   text-wrap: pretty;
 }
+/* Room below the last question, so that it can move to the top of the window */
+.turn:last-child { min-height: calc(100dvh - 5.5rem - var(--dock, 10rem)); }
 .reply { animation: arrive .3s ease-out backwards; }
+/* The answer was already visible while it was written, so only the rest moves in. */
+.reply.was-written { animation: none; }
+.reply.was-written > :not(.answer, .hint) { animation: arrive .3s ease-out backwards; }
+.writing .answer > :last-child::after, .writing .answer > :is(ul, ol):last-child > li:last-child::after {
+  content: "";
+  display: inline-block;
+  width: .5em;
+  height: 1em;
+  margin-left: .2em;
+  border-radius: 2px;
+  background: var(--sign);
+  vertical-align: -.12em;
+}
+.writing .answer > :is(ul, ol):last-child::after { content: none; }
 .reply > .hint { margin: 0 0 .75rem; }
 .reply > .sources + .hint { margin: .6rem 0 0; }
 .pending, .failed { display: flex; flex-wrap: wrap; gap: .5rem .75rem; align-items: center; color: var(--muted); }
+
+/* The reasoning: its last lines, older ones fade out at the top */
+.thoughts { flex-basis: 100%; margin-top: .5rem; padding-left: 1rem; border-left: 3px solid var(--line); font-size: .9rem; }
+.thoughts strong { font-weight: 600; }
+.thoughts p {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  height: 6.5rem;
+  margin: .25rem 0 0;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+  mask-image: linear-gradient(transparent, #000 2.5rem);
+}
 
 /* The input box stays at the bottom of the window. */
 .dock { position: sticky; bottom: 0; padding-bottom: .75rem; background: var(--page); }

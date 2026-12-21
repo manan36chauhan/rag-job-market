@@ -197,12 +197,14 @@ class Toolbox:
 
 
 def answer(question: str, trace=lambda line: None,
-           web_pages: list[WebResult] | None = None, language: str = "de") -> tuple[str, list[tuple]]:
+           web_pages: list[WebResult] | None = None, language: str = "de",
+           listen=None) -> tuple[str, list[tuple]]:
     """Return the answer and all ads the agent looked at.
 
     trace is called with a short line for every tool call. To allow web search,
     pass a list as web_pages: the pages found are added to it. language is the
-    language of the answer, "de" or "en", as on the web page.
+    language of the answer, "de" or "en", as on the web page. listen follows the
+    answer while it is written, see rag.py.
     """
     web = web_pages is not None
     tools = TOOLS + [WEB_TOOL] if web else TOOLS
@@ -214,7 +216,7 @@ def answer(question: str, trace=lambda line: None,
     with connect() as conn:
         toolbox = Toolbox(conn, web_pages)
         for _ in range(MAX_STEPS):
-            message = chat(messages, tools)
+            message = chat(messages, tools, listen=listen)
             messages.append(message)
             calls = message.get("tool_calls")
             if not calls:  # no more tools needed, so this is the answer
@@ -222,6 +224,9 @@ def answer(question: str, trace=lambda line: None,
 
             for call in calls:
                 name, arguments = call["function"]["name"], call["function"]["arguments"]
+                if listen:
+                    words = [str(value) for value in arguments.values() if not isinstance(value, bool)]
+                    listen({"type": "status", "step": name, "detail": ", ".join(words)})
                 result = toolbox.run(name, arguments)
                 trace(f"{name}({json.dumps(arguments, ensure_ascii=False)}) -> "
                       f"{' '.join(result.split())[:80]}")

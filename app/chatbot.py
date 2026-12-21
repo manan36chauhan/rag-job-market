@@ -12,6 +12,7 @@ import json
 import re
 import sys
 import time
+from collections.abc import Callable
 from pathlib import Path
 from typing import NamedTuple
 
@@ -128,31 +129,36 @@ def route(question: str, history: list[Turn], language: str = "de", web: bool = 
     )
 
 
-def small_talk(question: str, history: list[Turn], language: str) -> str:
+def small_talk(question: str, history: list[Turn], language: str,
+               listen: Callable[[dict], None] | None = None) -> str:
     """Answer without any ads, as a normal chatbot does."""
     message = chat(
         [{"role": "system", "content": CHAT_PROMPT.format(language=CHAT_LANGUAGES[language])},
          *conversation(history), {"role": "user", "content": question}],
         think=False,  # greetings shouldn't take half a minute
+        listen=listen,
     )
     return message["content"].strip() or NO_ANSWERS[language]
 
 
 def reply(question: str, history: list[Turn] | None = None, language: str = "de",
-          web_pages: list[WebResult] | None = None) -> Reply:
+          web_pages: list[WebResult] | None = None,
+          listen: Callable[[dict], None] | None = None) -> Reply:
     """Answer one message of a chat.
 
     To allow web search, pass a list as web_pages: the pages found are added to it.
+    listen follows the answer while it is written, see rag.py.
     """
     history = history or []
     needed = route(question, history, language, web=web_pages is not None)
     if needed.kind == "chat":
-        return Reply(small_talk(question, history, language), [])
+        return Reply(small_talk(question, history, language, listen), [])
     if web_pages is not None:
         # The agent decides itself whether it needs the web.
-        text, jobs = agent.answer(needed.question, web_pages=web_pages, language=needed.language)
+        text, jobs = agent.answer(needed.question, web_pages=web_pages, language=needed.language,
+                                  listen=listen)
     else:
-        text, jobs = rag.answer(needed.question, needed.language)
+        text, jobs = rag.answer(needed.question, needed.language, listen)
     return Reply(text, jobs, needed.question)
 
 
@@ -182,8 +188,9 @@ if __name__ == "__main__":
     print("Schreibe eine Nachricht. Eine leere Zeile beendet den Chat.")
     while message := input("\n> ").strip():
         started = time.monotonic()
-        result = reply(message, turns)
-        print(f"\n{result.text}\n\n({time.monotonic() - started:.0f} s"
+        result = reply(message, turns,
+                       listen=lambda event: event["type"] == "text" and print(event["text"], end="", flush=True))
+        print(f"\n\n({time.monotonic() - started:.0f} s"
               + (f", gesucht: {result.searched}" if result.searched else "") + ")")
         for number, (title, company, location, url, _, _) in enumerate(result.jobs, 1):
             if re.search(rf"\[(?:[^\]]*\D)?{number}(?:\D[^\]]*)?\]", result.text):

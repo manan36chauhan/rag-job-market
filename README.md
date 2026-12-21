@@ -106,7 +106,8 @@ The page works like the AI chats people know: a sidebar with earlier chats, the 
 
 - The last 50 chats are stored in the browser (`localStorage`), not on the server, and can be deleted. CVs are never part of them.
 - Light and dark follow the system, or the button in the sidebar.
-- A long answer can be cancelled, a failed request repeated, and an answer copied. Cancelling only stops the waiting: the model still finishes the answer in the background.
+- The answer appears word by word while the model writes it. For questions about jobs, most of the time goes into reasoning before the first word (24 of 31 seconds in one measurement), so the page shows the reasoning meanwhile. It is not stored.
+- A long answer can be stopped, a failed request repeated, and an answer copied. Stopping also stops the model.
 - Each page has its own address, such as `?tab=market`.
 - The page opens without contacting other servers, so it uses fonts that are already installed. A test checks this.
 - Animations are off for people who switched them off in their system.
@@ -122,6 +123,8 @@ The search behind the answers knows only the text of one question. In a chat, pe
 The search and its prompt stay the same, so the evaluation results below still apply. If the model returns something unusable, the message counts as a question about jobs. The browser sends the earlier messages along, because the server stores no chats; the model gets the last 6 turns. In my test, greetings and short general questions took 1 to 2 seconds, and questions about jobs about 40 seconds.
 
 General answers come from the model's own knowledge. They have no sources and can be wrong or out of date. The prompt tells the model to say so when it is unsure, and to name no job offers without a search.
+
+The page gets its answers from `/ask/stream`, which sends one JSON object per line: what is happening, the reasoning and the answer in pieces, and at the end the complete answer with its sources. `/ask` returns the same answer in one piece.
 
 ```bash
 # Chat in the terminal

@@ -1,9 +1,16 @@
-"""Answer questions about the stored job ads with a local language model."""
+"""Answer questions about the stored job ads with a local language model.
 
+Whoever wants to follow an answer while it is written passes listen: a function that
+is called with small events: {"type": "status", "step": ..., "detail": ...}, and
+{"type": "thinking" or "text", "text": ...} for the reasoning and the answer. It can stop the work by raising an exception.
+"""
+
+import http.client
 import json
 import os
 import sys
 import urllib.request
+from collections.abc import Callable, Iterable
 
 from app.db import connect, search_jobs
 
@@ -49,7 +56,8 @@ def build_prompt(question: str, jobs: list[tuple]) -> str:
 
 
 def chat(messages: list[dict], tools: list[dict] | None = None, *, think: bool = True,
-         temperature: float = 1.0, schema: dict | None = None) -> dict:
+         temperature: float = 1.0, schema: dict | None = None,
+         listen: Callable[[dict], None] | None = None) -> dict:
     """Send a conversation to Ollama and return the model's next message.
 
     With think, the model reasons before it answers. This takes longer, but without
@@ -61,7 +69,8 @@ def chat(messages: list[dict], tools: list[dict] | None = None, *, think: bool =
         "model": os.environ["OLLAMA_MODEL"],
         "messages": messages,
         "tools": tools or [],
-        "stream": False,  # return the whole answer at once
+        # With a listener, the answer arrives in small pieces.
+        "stream": listen is not None,
         "think": think,
         "options": {
             # Below 1, the model repeated itself endlessly while reasoning.
@@ -79,26 +88,59 @@ def chat(messages: list[dict], tools: list[dict] | None = None, *, think: bool =
         headers={"Content-Type": "application/json"},
     )
     with urllib.request.urlopen(request, timeout=300) as response:
+        if listen:
+            return read_stream(response, listen)
         return json.load(response)["message"]
 
 
-def ask_model(prompt: str, language: str = "de") -> str:
+def read_stream(lines: Iterable[bytes], listen: Callable[[dict], None]) -> dict:
+    """Pass on the pieces of an answer and return the complete message.
+
+    Ollama sends one line of JSON per piece. The listener is called for each one, even
+    if it has no text, so that it can stop the model at any time: its exception
+    closes the connection, and Ollama then stops working.
+    """
+    message = {"role": "assistant", "content": "", "thinking": "", "tool_calls": []}
+    try:
+        for line in lines:
+            piece = json.loads(line)
+            if "error" in piece:
+                raise OSError(f"Ollama: {piece['error']}")
+            new = piece.get("message", {})
+            for key in ("content", "thinking", "tool_calls"):
+                message[key] += new.get(key) or type(message[key])()
+            kind = "thinking" if new.get("thinking") else "text"
+            listen({"type": kind, "text": new.get("thinking") or new.get("content") or ""})
+            if piece.get("done"):
+                return message
+    except http.client.HTTPException as error:
+        raise OSError("The connection to Ollama broke off.") from error
+    raise OSError("Ollama stopped in the middle of an answer.")
+
+
+def ask_model(prompt: str, language: str = "de",
+              listen: Callable[[dict], None] | None = None) -> str:
     """Send one prompt and return the answer in the language "de" or "en"."""
     message = chat([
         {"role": "system", "content": SYSTEM_PROMPT.format(language=ANSWER_LANGUAGES[language])},
         {"role": "user", "content": prompt},
-    ])
+    ], listen=listen)
     # Empty if the model used up its tokens while still reasoning.
     return message["content"].strip() or NO_ANSWERS[language]
 
 
-def answer(question: str, language: str = "de") -> tuple[str, list[tuple]]:
+def answer(question: str, language: str = "de",
+           listen: Callable[[dict], None] | None = None) -> tuple[str, list[tuple]]:
     """Return the answer and the ads it is based on."""
+    if listen:
+        listen({"type": "status", "step": "search", "detail": question})
     with connect() as conn:
         jobs = search_jobs(conn, question, ADS_PER_QUESTION)
     if not jobs:
         return NO_ADS[language], []
-    return ask_model(build_prompt(question, jobs), language), jobs
+    if listen:
+        listen({"type": "status", "step": "compare", "detail": str(len(jobs))})
+    return ask_model(build_prompt(question, jobs), language, listen), jobs
 
 
 # Asks one question: python -m app.rag "your question"

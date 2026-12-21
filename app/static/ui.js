@@ -84,18 +84,24 @@ export const citationsIn = (answer) =>
 
 // Adds one line: **bold** text, and citations as numbered signs. A citation
 // only becomes a link if its source is listed below the answer: "listed" holds
-// the id and the title of each listed source by its name.
+// the id and the title of each listed source by its name. While an answer is
+// still being written, "listed" is null and the numbers are only drawn.
 function addLine(parent, line, listed) {
   for (const part of line.split(/(\*\*.+?\*\*|\[W?\d+(?:\s*,\s*W?\d+)*\])/)) {
     if (/^\*\*.+\*\*$/.test(part)) {
       addLine(parent.appendChild(element("strong")), part.slice(2, -2), listed);
     } else if (/^\[W?\d/.test(part)) {
       for (const name of names(part.slice(1, -1))) {
+        const look = name.startsWith("W") ? "cite web" : "cite";
+        if (!listed) {
+          parent.append(element("span", name, look));
+          continue;
+        }
         if (!listed.has(name)) {
           parent.append(`[${name}]`);
           continue;
         }
-        const link = parent.appendChild(element("a", name, name.startsWith("W") ? "cite web" : "cite"));
+        const link = parent.appendChild(element("a", name, look));
         link.href = `#${listed.get(name).id}`;
         link.title = listed.get(name).title;
       }
@@ -103,6 +109,12 @@ function addLine(parent, line, listed) {
       parent.append(part);
     }
   }
+}
+
+// The text so far, without a citation or bold text that is only half written.
+export function withoutHalfMarks(text) {
+  const whole = text.replace(/\[[W\d,\s]*$/, "").replace(/\*+$/, "");
+  return whole.split("**").length % 2 ? whole : `${whole}**`;
 }
 
 // Turns an answer into paragraphs, bullet lists and numbered lists.

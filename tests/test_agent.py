@@ -19,7 +19,7 @@ def use_script(monkeypatch, replies):
     """Make the model give these replies and the search find one job."""
     seen = []
 
-    def chat(messages, tools):
+    def chat(messages, tools, listen=None):
         seen[:] = messages
         return replies.pop(0) if len(replies) > 1 else replies[0]
 
@@ -37,6 +37,13 @@ def test_agent_runs_the_tool_and_sends_back_the_result(monkeypatch):
     assert app.agent.answer("Gibt es Stellen als Koch?") == ("Es gibt eine Stelle [1].", [JOB])
     result = next(message for message in seen if message["role"] == "tool")
     assert "Du kochst gerne." in result["content"]
+
+
+def test_agent_reports_each_tool_before_it_runs(monkeypatch):
+    use_script(monkeypatch, [tool_call("search_jobs", query="Koch", include_remote=True), {"content": "Ja [1]."}])
+    events = []
+    app.agent.answer("Gibt es Stellen als Koch?", listen=events.append)
+    assert events == [{"type": "status", "step": "search_jobs", "detail": "Koch"}]
 
 
 def test_agent_stops_if_the_model_never_answers(monkeypatch):
@@ -83,7 +90,7 @@ PAGE = WebResult("AI Engineer in Potsdam", "https://example.com/web", "Wir suche
 def test_web_search_is_only_offered_on_request(monkeypatch):
     offered = []
     monkeypatch.setattr(app.agent, "chat",
-                        lambda messages, tools: offered.append(tools) or {"content": "Antwort"})
+                        lambda messages, tools, listen: offered.append(tools) or {"content": "Antwort"})
     monkeypatch.setattr(app.agent, "connect", lambda: nullcontext())
 
     app.agent.answer("Frage")

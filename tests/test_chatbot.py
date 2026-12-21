@@ -35,9 +35,9 @@ def model(monkeypatch):
 def searches(monkeypatch):
     """Replaces both ways to search, and notes which one ran with which question."""
     ran = []
-    monkeypatch.setattr(app.chatbot.rag, "answer", lambda question, language:
+    monkeypatch.setattr(app.chatbot.rag, "answer", lambda question, language, listen:
                         ran.append(("rag", question, language)) or ("Ja [1].", [JOB]))
-    monkeypatch.setattr(app.chatbot.agent, "answer", lambda question, web_pages, language:
+    monkeypatch.setattr(app.chatbot.agent, "answer", lambda question, web_pages, language, listen:
                         ran.append(("agent", question, language)) or ("Ja [W1].", []))
     return ran
 

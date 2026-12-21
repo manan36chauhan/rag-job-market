@@ -1,13 +1,17 @@
 """Web page and API: ask questions about the job ads, or match a CV to them."""
 
+import json
 import logging
 import os
+import queue
+import threading
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Annotated, Literal
 
 import psycopg
 from fastapi import FastAPI, HTTPException, UploadFile
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel, Field, StringConstraints
 
 from app.chatbot import Turn, reply
@@ -179,13 +183,22 @@ def cv_text(file: UploadFile) -> CVText:
 @app.post("/ask")
 def ask(request: AskRequest) -> AskResponse:
     """Answer a message: with the job ads, with the web if allowed, or as a normal chat."""
+    check_web_key(request)
+    return create_answer(request)
+
+
+def check_web_key(request: AskRequest) -> None:
     if request.web and not os.environ.get("TAVILY_API_KEY", "").strip():
         raise HTTPException(409, "Web search needs TAVILY_API_KEY in .env.")
+
+
+def create_answer(request: AskRequest, listen=None) -> AskResponse:
+    """The work behind /ask and /ask/stream. listen follows it, see app/rag.py."""
     pages = []
     try:
         text, jobs, searched = reply(
             request.question, [Turn(turn.question, turn.answer) for turn in request.history],
-            request.language, web_pages=pages if request.web else None)
+            request.language, web_pages=pages if request.web else None, listen=listen)
     except (OSError, psycopg.OperationalError) as error:
         # Ollama or the database can't be reached, or took too long. The
         # details go to the log, not to the client.
@@ -209,6 +222,62 @@ def ask(request: AskRequest) -> AskResponse:
                    for number, page in enumerate(pages, 1)],
         searched=searched,
     )
+
+
+class Stopped(Exception):
+    """The visitor stopped the answer or closed the page."""
+
+
+@app.post("/ask/stream", response_class=StreamingResponse)
+def ask_stream(request: AskRequest) -> StreamingResponse:
+    """Like /ask, but sends the answer while it is written, as one JSON object per line.
+
+    "status" says what is happening, "thinking" and "text" are the next pieces of the
+    reasoning and of the answer, and "done" has the same fields as the reply of /ask. "error" ends a failed answer.
+    """
+    check_web_key(request)
+    return StreamingResponse(answer_events(request), media_type="application/x-ndjson",
+                             headers={"Cache-Control": "no-store"})
+
+
+def answer_events(request: AskRequest) -> Iterator[str]:
+    """Run the work in a second thread and pass on its events as lines of JSON."""
+    events: queue.Queue = queue.Queue()
+    stopped = threading.Event()
+
+    def listen(event: dict) -> None:
+        if stopped.is_set():
+            raise Stopped  # ends the work, and with it the connection to the model
+        if event.get("text") != "":  # some pieces have no text
+            events.put(event)
+
+    def work() -> None:
+        try:
+            events.put({"type": "done", **create_answer(request, listen).model_dump()})
+        except Stopped:
+            pass
+        except Exception as error:
+            # The headers are already sent, so an error can't change the status
+            # any more. As always, the details only go to the log.
+            if not isinstance(error, HTTPException):  # that one is already logged
+                logger.exception("Could not answer the question")
+            events.put({"type": "error"})
+        finally:
+            events.put(None)
+
+    threading.Thread(target=work, daemon=True).start()
+    try:
+        while True:
+            try:
+                event = events.get(timeout=1)
+            except queue.Empty:
+                yield "\n"  # an empty line, to notice when the visitor has left
+                continue
+            if event is None:
+                return
+            yield json.dumps(event, ensure_ascii=False) + "\n"
+    finally:
+        stopped.set()
 
 
 # The files the page loads, shared with the online demo. Only these are served.

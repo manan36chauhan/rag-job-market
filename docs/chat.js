@@ -8,7 +8,7 @@
 // or, if it failed, { question, options, error: "a key of TEXT" }.
 
 import { citationsIn, copy, element, fillList, iconButton, setUpIcons, setUpTheme, showAnswer,
-         sourceItem, sourceText } from "./ui.js";
+         sourceItem, sourceText, withoutHalfMarks } from "./ui.js";
 
 const $ = (id) => document.getElementById(id);
 
@@ -34,6 +34,7 @@ const TEXT = {
     copy: "Kopieren",
     copied: "Kopiert",
     ready: "Die Antwort ist da.",
+    thoughts: "So überlegt das Modell gerade",
     sources: (count) => `Quellen (${count})`,
     similar: (count) => `Ähnlichste Anzeigen (${count})`,
     other: (count) => `Weitere geprüfte Anzeigen (${count})`,
@@ -64,6 +65,7 @@ const TEXT = {
     copy: "Copy",
     copied: "Copied",
     ready: "The answer is ready.",
+    thoughts: "What the model is thinking",
     sources: (count) => `Sources (${count})`,
     similar: (count) => `Most similar ads (${count})`,
     other: (count) => `Other ads checked (${count})`,
@@ -115,7 +117,9 @@ const newChat = () => ({ id: `${Date.now()}-${Math.random().toString(36).slice(2
 
 // What a page passes in:
 //   text         its own texts, { de, en }; they win over the ones above
-//   answer       async (question, { history, options, language, signal, progress }) => part of a turn
+//   answer       async (question, { history, options, language, signal, progress, think, show }) =>
+//                part of a turn; progress(text) says what is happening, think(text) adds to
+//                the model's reasoning, and show(text) shows the answer so far
 //   suggestions  () => [{ title, questions, folded }] for the start page
 //   options      () => settings kept with the question, such as { web: true }
 //   label        (turn) => a line above the answer, or ""
@@ -127,7 +131,7 @@ export function startApp({ text, answer, suggestions, options = () => ({}), labe
   let language = localStorage.getItem("language") ?? (navigator.language.startsWith("de") ? "de" : "en");
   let mode = "ask";
   let chat = newChat();   // the chat on the screen
-  let pending = null;     // the question being answered: { chat, turn, stop, text, started }
+  let pending = null;     // the question being answered: { chat, turn, stop, text, thoughts, written, started }
   const t = (key) => text[language][key] ?? TEXT[language][key];
   const root = document.documentElement;
   const phone = matchMedia("(max-width: 52rem)");
@@ -135,13 +139,30 @@ export function startApp({ text, answer, suggestions, options = () => ({}), labe
 
   // ---------- Messages ----------
 
+  // The road and what is happening, or the answer as far as it is written.
   function pendingView() {
-    const view = element("div", "", "pending");
+    const view = element("div", "", pending.written ? "writing" : "pending");
     view.setAttribute("aria-hidden", "true");  // #announce tells screen readers
-    view.append(element("div", "", "road"), element("span", pending.text, "progress"),
-                element("span", "", "elapsed"));
+    if (pending.written) {
+      const body = element("div", "", "answer");
+      showAnswer(body, withoutHalfMarks(pending.written), null);
+      view.append(body);
+    } else {
+      view.append(element("div", "", "road"), element("span", pending.text, "progress"),
+                  element("span", secondsSince(pending.started), "elapsed"));
+      if (pending.thoughts) {
+        // Only shown meanwhile and not stored: these are drafts, not the answer.
+        const thoughts = element("div", "", "thoughts");
+        thoughts.append(element("strong", t("thoughts")), element("p", pending.thoughts.slice(-600)));
+        view.append(thoughts);
+      }
+    }
     return view;
   }
+  const secondsSince = (start) => {
+    const seconds = Math.round((Date.now() - start) / 1000);
+    return seconds ? `${seconds} s` : "";
+  };
 
   function errorView(turn) {
     const view = element("div", "", "failed");
@@ -218,6 +239,8 @@ export function startApp({ text, answer, suggestions, options = () => ({}), labe
     $("thread").replaceChildren(...chat.turns.map(turnView));
     showButtons();
     showNavigation();
+    // theme.css gives the last question so much room that it can move to the top.
+    $("thread").style.setProperty("--dock", `${$("thread").nextElementSibling.offsetHeight}px`);
   }
 
   function redrawTurn(turn) {
@@ -239,30 +262,60 @@ export function startApp({ text, answer, suggestions, options = () => ({}), labe
     const history = itsChat.turns.slice(0, itsChat.turns.indexOf(turn)).filter((earlier) => !earlier.error)
       .map((earlier) => ({ question: earlier.question, answer: earlier.answer })).slice(-10);
     const stop = new AbortController();
-    const mine = { chat: itsChat, turn, stop, text: "", started: Date.now() };
+    const mine = { chat: itsChat, turn, stop, text: "", thoughts: "", written: "", started: Date.now() };
     pending = mine;
     // Stored now, so that a question isn't lost when the page is closed. It
     // then counts as cancelled until the answer replaces the note.
     turn.error = "cancelled";
     saveChat(itsChat);
     showChat();
-    $("content").scrollTop = $("content").scrollHeight;
+    // The question moves to the top, and the answer grows below it without
+    // moving the text that is being read.
+    $("thread").children[itsChat.turns.indexOf(turn)].scrollIntoView({ block: "start" });
 
+    // Draws at most once per frame, however fast the words arrive.
+    let waiting = false;
+    const drawSoon = () => {
+      if (waiting) return;
+      waiting = true;
+      requestAnimationFrame(() => {
+        waiting = false;
+        if (pending !== mine || chat !== itsChat) return;
+        // The road stays, or its movement would start again with every word.
+        const old = $("thread").children[itsChat.turns.indexOf(turn)].lastElementChild;
+        const view = pendingView();
+        const road = old.querySelector(".road");
+        if (road && !mine.written) old.replaceChildren(road, ...[...view.children].slice(1));
+        else old.replaceWith(view);
+      });
+    };
     const progress = (message) => {
       if (pending !== mine) return;  // stopped, but a download still reports
       mine.text = message;
+      mine.thoughts = "";
+      mine.written = "";
       $("announce").textContent = message;
-      if (chat === itsChat) $("thread").querySelector(".progress").textContent = message;
+      drawSoon();
+    };
+    const think = (text) => {
+      if (pending !== mine) return;
+      mine.thoughts += text;
+      drawSoon();
+    };
+    const show = (text) => {
+      if (pending !== mine) return;
+      mine.written = text;
+      drawSoon();
     };
     const timer = setInterval(() => {
       const seconds = $("thread").querySelector(".elapsed");
-      if (seconds) seconds.textContent = `${Math.round((Date.now() - mine.started) / 1000)} s`;
+      if (seconds) seconds.textContent = secondsSince(mine.started);
     }, 1000);
     try {
       const stopped = new Promise((_, reject) => {
         stop.signal.addEventListener("abort", () => reject(new Error("cancelled")));
       });
-      const work = answer(turn.question, { history, options: turn.options, language, signal: stop.signal, progress });
+      const work = answer(turn.question, { history, options: turn.options, language, signal: stop.signal, progress, think, show });
       Object.assign(turn, await Promise.race([work, stopped]));
       delete turn.error;
     } catch (error) {
@@ -279,10 +332,11 @@ export function startApp({ text, answer, suggestions, options = () => ({}), labe
     if (!mine.deleted) saveChat(itsChat);
     $("announce").textContent = turn.error ? t(turn.error) : t("ready");
     redrawTurn(turn);
+    if (mine.written && chat === itsChat) {
+      $("thread").children[itsChat.turns.indexOf(turn)].lastElementChild.classList.add("was-written");
+    }
     showButtons();
     showNavigation();
-    // The question at the top, so that the answer is read from its start.
-    if (chat === itsChat) $("thread").lastElementChild?.scrollIntoView({ block: "start" });
   }
 
   function ask(question) {
